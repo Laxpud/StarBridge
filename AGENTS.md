@@ -4,6 +4,7 @@
 
 | 任务涉及 | 阅读入口 |
 | --- | --- |
+| 设计取舍与评审标准 | [基本哲学](<PHILOSOPHY.md>) |
 | 当前工作与任务状态 | [TODO.md](<TODO.md>) |
 | 项目用法与安装 | [中文说明](<docs/README.cn.md>)、[英文说明](<README.md>) |
 | 当前实现、接口与源码分工 | [技术文档索引](<docs/tech/index.md>) |
