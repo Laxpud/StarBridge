@@ -24,7 +24,7 @@ EXECUTE_METHODS = frozenset({
 })
 CAPABILITIES = {
     'work': {
-        'summary': '接手或创建算例，以任意 Java API／完整宏连续工作，读取凭据并显式保存或关闭。',
+        'summary': '接手或创建算例，用 Java／Python 网关或 Java 批处理宏连续工作，查凭据、保存或关闭。',
         'methods': ['discover_installations', 'open_session', 'execute_macro', 'get_execution',
                     'read_execution_artifact', 'session_status', 'save_session', 'close_session', 'reconcile_execution'],
         'guidance': '宽范围设置读取优先一个或少量有界宏；不要先逐层 browse_tree/describe_object/read_properties 再用宏补漏。未知关系只做必要定位，明确后合并读取；已知少量属性才选结构化接口。已有格式、会话和可靠代码直接复用，不默认 get_capabilities 或完整契约。execute_macro/get_execution 默认 compact，超预算业务结果明示省略，需完整结果用 get_execution(result_view=full) 或材料窗口，不能为取正文重跑宏。任务结束报告 session_state.resources 中的驻留资源与保留原因；dirty/未知状态须用户决策，不自动保存或 discard。任意宏即使 effect=read 仍非沙箱，不等于 STAR 原生只读模式。',

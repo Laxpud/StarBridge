@@ -73,6 +73,56 @@ def _validate(data, expected_request_id):
         raise ValueError('Receipt has no valid final session metadata')
 
 
+def _validate_request(directory, execution):
+    """按原始请求核对每个步骤，网关另核对会话世代；不能用同名请求的终态解除写入限制。"""
+    try:
+        request = json.loads((directory / 'macro-request.json').read_text())
+    except FileNotFoundError:
+        # 旧验证工具只生成独立凭据。带网关绑定的凭据缺少原请求则不能降级为旧格式。
+        if 'fingerprint' in execution or 'session_token' in execution:
+            raise
+        return
+    if not isinstance(request, dict) or request.get('request_id') != execution['request_id']:
+        raise ValueError('Receipt does not match the stored request')
+    expected = request.get('steps')
+    if not isinstance(expected, list) or not expected or len(expected) != len(execution['steps']):
+        raise ValueError('Receipt step count does not match the stored request')
+    engine = request.get('engine', 'java_batch')
+    effect = 'read'
+    for source, step in zip(expected, execution['steps']):
+        if (not isinstance(source, dict) or source.get('effect') not in ('read', 'mutate')
+                or any(not isinstance(source.get(key), str) or step.get(key) != source[key]
+                       for key in ('id', 'scope', 'effect'))):
+            raise ValueError('Receipt step identity, scope or effect does not match the stored request')
+        # 两种网关都先冻结结果再标记完成。空对象表示明确无输出，缺失则不能证明步骤完成。
+        if (engine in ('java_gateway', 'python_gateway') and step['status'] == 'completed'
+                and not isinstance(step.get('result'), dict)):
+            raise ValueError('Completed gateway step has no valid result object')
+        if source['effect'] == 'mutate':
+            effect = 'mutate'
+            if step['status'] == 'failed':
+                raise ValueError('A failed mutation must record uncertainty')
+
+    initialization = execution.get('initialization')
+    # 早期批处理未单列初始化，Python 也允许直接从第一步开始。Java 网关必须有此阶段。
+    if initialization is None:
+        if engine == 'java_gateway':
+            raise ValueError('Missing Java gateway initialization status')
+    elif initialization.get('effect') != effect or (effect == 'mutate' and initialization['status'] == 'failed'):
+        raise ValueError('Initialization effect or uncertainty contradicts the stored request')
+
+    if engine == 'java_batch' and 'fingerprint' not in execution and 'session_token' not in execution:
+        return
+    fingerprint = request.get('fingerprint')
+    if (not isinstance(fingerprint, str) or not fingerprint or execution.get('fingerprint') != fingerprint
+            or execution.get('engine', engine) != engine):
+        raise ValueError('Receipt does not match the stored request fingerprint or engine')
+    session = json.loads((directory.parent.parent / 'session.json').read_text())
+    token = execution.get('session_token')
+    if not isinstance(token, str) or not token or not isinstance(session, dict) or token != session.get('session_token'):
+        raise ValueError('Receipt does not match the current session generation')
+
+
 def _reject_constant(value):
     """Java 凭据只允许有限 JSON 数值；不能把损坏文件中的 NaN/Infinity 当成有效结果。"""
     raise ValueError(f'Non-finite JSON number in receipt: {value}')
@@ -101,6 +151,9 @@ def load_receipt(path, expected_request_id=None):
     try:
         data = json.loads(b''.join(chunks), parse_constant=_reject_constant)
         _validate(data, expected_request_id)
+        _validate_request(path.parent, data['execution'])
+    except OSError as error:
+        return {**result, 'read_status': 'unreadable', 'error': {'type': type(error).__name__, 'message': str(error)}}
     except (ValueError, TypeError, RecursionError) as error:
         return {**result, 'read_status': 'malformed', 'error': {'type': type(error).__name__, 'message': str(error)}}
     return {**result, 'read_status': 'valid', 'document': data}

@@ -55,10 +55,11 @@ def write_json(path, data):
 def process_identity(pid):
     """读取 Linux 进程启动时刻与进程组；PID 复用不能视为原服务仍然存活。"""
     try:
-        fields = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
-        if fields[0] == 'Z':
+        # Linux 的 comm 是按字节截断的进程名，可能不是完整 UTF-8；只解码身份所需的数字。
+        fields = Path(f'/proc/{pid}/stat').read_bytes().rsplit(b')', 1)[1].split()
+        if fields[0] == b'Z':
             return None
-        return {'pid': pid, 'start_ticks': fields[19], 'pgid': int(fields[2]),
+        return {'pid': pid, 'start_ticks': fields[19].decode('ascii'), 'pgid': int(fields[2]),
                 'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip()}
     except (FileNotFoundError, ProcessLookupError):
         return None
@@ -102,7 +103,7 @@ def locked(directory):
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise OperationBusy('Session is busy with another Bridge request')
-        yield
+        yield handle
 
 
 def client_running(state):
@@ -137,10 +138,22 @@ def finish_request(directory, state, status, *, uncertain=False):
         # 保留当时的派发依据，后续显式接受只允许已有确定停止／未派发依据的请求。
         phase, identity = state.get('client_launch_state'), state.get('client_process')
         activity = ('not_started' if phase in ('preparing', 'not_started') else
+                    'stopped' if phase == 'gateway_returned' else
                     'stopped' if identity is not None and not client_running(state) else 'unknown')
-        state.setdefault('execution_activity', {})[identifier] = {
+        history = state.setdefault('execution_activity', {})
+        previous = state.get('last_request')
+        if (previous and previous not in (state.get('uncertain_request'), identifier)
+                and previous not in state.get('pending_reconciliations', [])
+                and previous not in state.get('execution_reviews', {})
+                and history.get(previous, {}).get('launch_state') == 'gateway_returned'
+                and (directory / 'requests' / previous / 'activity.json').is_file()):
+            # 高频网关调用不把历史进程表带进每次 session.json 改写。未确认请求仍保留在会话中。
+            history.pop(previous)
+        history[identifier] = {
             'state': activity, 'launch_state': phase, 'client_process': identity,
             'request_owner': state.get('request_owner')}
+        if phase == 'gateway_returned':
+            write_json(directory / 'requests' / identifier / 'activity.json', history[identifier])
     state.update(last_request=identifier, last_request_status=status, active_request=None)
     if uncertain:
         state['uncertain_request'] = identifier
@@ -155,6 +168,14 @@ def refresh_request(directory, state):
     """持锁后恢复中断的调用记录；已结束的只读失败可继续，写入不自动重试。"""
     if state.get('active_request'):
         disconnected = state.get('state') == 'disconnected'
+        if state.get('client_launch_state') == 'gateway':
+            # 已重新取得 session.lock，说明派发的 worker 不再持有锁。控制端异常退出时
+            # 仍须先退役该代网关，确认其批处理进程也结束，不能只依据 Python 退出解锁。
+            from . import gateway_transport
+            try:
+                gateway_transport.retire(directory, state)
+            except OperationBusy:
+                return
         if client_running(state):
             if not disconnected:
                 state['state'] = 'running'
@@ -180,7 +201,7 @@ def refresh_request(directory, state):
         dispatched = state.get('client_launch_state') not in ('preparing', 'not_started')
         uncertain = (data['execution'].get('uncertain', False) if final_macro
                      else mutating and dispatched and data.get('status') != 'rejected')
-        if final_macro:
+        if final_macro and data['status'] != 'rejected':
             state['current_file'] = data['after']['session_path']
             state['modified'] = data['after']['modified']
         # 中间凭据中的 running 不能成为已结束请求的末次状态；无终态的只读调用按失败收尾。
@@ -209,8 +230,9 @@ def refresh_request(directory, state):
                 state['resolved_request'] = identifier
                 if state.get('last_request') == identifier:
                     state['last_request_status'] = data['status']
-                    state['current_file'] = data['after']['session_path']
-                    state['modified'] = data['after']['modified']
+                    if data['status'] != 'rejected':
+                        state['current_file'] = data['after']['session_path']
+                        state['modified'] = data['after']['modified']
                 if state.get('state') == 'uncertain' and not state.get('uncertain_request'):
                     state['state'] = 'ready'
                 state['recovery_required'] = bool(state.get('uncertain_request'))
@@ -253,7 +275,7 @@ def terminate_owned(state):
 
 def request(directory, state, action, timeout, *, output=None,
             catalog_plan=None, catalog_request=None,
-            snapshot_plan=None, discovery_request=None, macro_request=None):
+            snapshot_plan=None, discovery_request=None, macro_request=None, session_lock=None):
     """核对进程和加载对象身份后执行请求；不检查磁盘原文件摘要或自动保存。"""
     if not alive(state):
         raise RuntimeError('Managed server is not running; refusing to connect to its old port')
@@ -272,6 +294,10 @@ def request(directory, state, action, timeout, *, output=None,
     if not state.get('session_token'):
         state['session_token'] = uuid.uuid4().hex
         write_json(directory / 'session.json', state)
+    gateway = action == 'macro' and macro_request.get('engine', 'java_batch') != 'java_batch'
+    if not gateway and state.get('gateway_worker'):
+        from . import gateway_transport
+        gateway_transport.retire(directory, state)
     if action == 'macro':
         from starbridge.core.macros import request_identifier
         identifier = request_identifier(macro_request['request_id'])
@@ -295,7 +321,10 @@ def request(directory, state, action, timeout, *, output=None,
         write_json(directory / 'session.json', state)
 
     try:
-        if action == 'macro':
+        if gateway:
+            from . import gateway_transport
+            data = gateway_transport.execute(directory, state, run, macro_request, timeout, session_lock)
+        elif action == 'macro':
             from starbridge.bridge.runner import macro_execution
             data = macro_execution.execute(state, run, macro_request, timeout, record_client,
                                            on_client_launch=record_launch)
@@ -411,6 +440,8 @@ def probe_guard(root, candidate):
             if (not isinstance(current, dict) or current.get('port') != candidate['port']
                     or current.get('server_process', current.get('process')) != candidate['process']):
                 raise RuntimeError('Registered candidate changed before inspection')
+            if current.get('client_launch_state') == 'gateway':
+                refresh_request(record.parent, current)
             if current.get('active_request'):
                 # 客户端可能脱离控制进程继续运行；没有可靠终止依据时不再派发探测宏。
                 unknown = (current.get('client_process') is None
@@ -420,6 +451,9 @@ def probe_guard(root, candidate):
                                         'inspect its session_status before reconnecting')
                 # 凭据已写完而客户端刚退出时，active_request仍可能残留；按原恢复规则收尾。
                 refresh_request(record.parent, current)
+            if current.get('gateway_worker'):
+                from . import gateway_transport
+                gateway_transport.retire(record.parent, current)
             observed_records[str(record)] = session_signature(current)
         yield observed_records
 
@@ -722,7 +756,7 @@ def start(args, directory):
 
 
 def operate(args, directory):
-    """对已有连接执行命令；外部会话断开只更新本地记录，不结束 STAR 进程。"""
+    """对已有连接执行命令；断开外部会话会释放自建网关，但不结束原 GUI 或服务。"""
     if args.action == 'status':
         try:
             with locked(directory):
@@ -732,11 +766,14 @@ def operate(args, directory):
         except OperationBusy:
             state = json.loads((directory / 'session.json').read_text())
             return dict(state, state='running', server_alive=alive(state))
-    with locked(directory):
+    with locked(directory) as session_lock:
         state = json.loads((directory / 'session.json').read_text())
         refresh_request(directory, state)
         if state['state'] in ('stopped', 'disconnected', 'failed'):
             raise ValueError('Session is closed; open a new connection')
+        if args.action == 'stop' and state.get('gateway_worker'):
+            from . import gateway_transport
+            gateway_transport.retire(directory, state)
         if args.action == 'stop' and state.get('ownership') == 'external':
             state['recovery_required'] = state['state'] != 'ready' or bool(state.get('active_request'))
             state['state'] = 'disconnected'
@@ -824,7 +861,7 @@ def operate(args, directory):
                                 catalog_request=getattr(args, 'catalog_request', None),
                                 snapshot_plan=getattr(args, 'snapshot_plan', None),
                                 discovery_request=getattr(args, 'discovery_request', None),
-                                 macro_request=getattr(args, 'macro_request', None))
+                                 macro_request=getattr(args, 'macro_request', None), session_lock=session_lock)
             if args.action == 'macro':
                 # 步骤失败与未开始项都返回调用者，不用异常封套丢掉已完成的部分。
                 # 凭据不参加成功请求压缩，查询同一 request_id 永远不会触发重复执行。

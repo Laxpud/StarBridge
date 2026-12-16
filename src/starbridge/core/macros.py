@@ -1,7 +1,7 @@
 """准备通用宏请求与读取执行凭据，不把结构化属性目录作为可操作能力的上限。
 
 代码是调用者明确选择执行的程序，不是从算例名称、资料或记忆中自动执行的内容。
-每个步骤记录独立范围、声明的影响和结果；声明只用于恢复判断，不构成 Java 沙箱。
+每个步骤记录独立范围、声明的影响和结果；声明只用于恢复判断，不构成代码沙箱。
 """
 
 import hashlib
@@ -11,6 +11,7 @@ from pathlib import Path
 
 
 IDENTIFIER = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,79}')
+ENGINES = ('java_batch', 'java_gateway', 'python_gateway')
 
 
 def request_identifier(value):
@@ -21,10 +22,12 @@ def request_identifier(value):
 
 
 def prepare(request_id, steps, parameters=None, imports=None, declarations='', intent='execute',
-            *, object_bindings=None, working_directory=None):
-    """校验并冻结有序 Java 步骤；参数作为数据注入，不对代码作字符串模板替换。
+            *, object_bindings=None, working_directory=None, engine='java_batch'):
+    """校验并冻结同一引擎的有序步骤；参数作为数据注入，不对代码作字符串模板替换。
 
-    步骤选择 code 方法体或 macro 完整源码，两者互斥。code 能访问 sim、parameters、
+    网关只接受 code，使用固定的私有会话子目录。Python 代码和参数不经过 Java 转换，
+    语法由工作进程使用绑定安装的 Python 检查，避免主机解释器版本影响执行。
+    Java 批处理可选 code 方法体或 macro 完整源码。code 能访问 sim、parameters、
     shared 与 result；完整宏保持自身类和方法，绑定当前算例后调用公开 execute，
     不会自动获得包装器的参数或输出容器。shared 只在本次代码步骤之间传递 Java 对象，
     result 只能存储明确的 JSON 值；完整宏未报告结果时明确保留这一边界。
@@ -34,6 +37,13 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
     effect 覆盖全部用户源码，不是执行器自动检测出的权限或副作用保证。
     """
     request_identifier(request_id)
+    if engine not in ENGINES:
+        raise ValueError(f'engine must be one of: {", ".join(ENGINES)}')
+    if engine != 'java_batch' and working_directory is not None:
+        raise ValueError('working_directory is only supported by java_batch')
+    if engine == 'python_gateway' and (imports not in (None, []) or declarations != ''
+                                       or object_bindings not in (None, [])):
+        raise ValueError('python_gateway does not support imports, declarations or object bindings')
     if intent not in ('execute', 'explore'):
         raise ValueError('intent must be execute or explore')
     if not isinstance(steps, list) or not 1 <= len(steps) <= 200:
@@ -43,6 +53,8 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
         if not isinstance(step, dict) or set(step) not in (
                 {'id', 'code', 'effect', 'scope'}, {'id', 'macro', 'effect', 'scope'}):
             raise ValueError('Each step requires id, effect, scope and exactly one of code or macro')
+        if engine != 'java_batch' and 'macro' in step:
+            raise ValueError(f'{engine} supports only code steps, not complete macro sources')
         request_identifier(step['id'])
         if step['id'] in seen:
             raise ValueError('Step ids must be unique')
@@ -64,6 +76,9 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
         raise ValueError('parameters must be a JSON object')
     request = dict(request_id=request_id, steps=[dict(step) for step in steps], parameters=parameters,
                    imports=imports, declarations=declarations, intent=intent)
+    # 旧请求没有 engine；显式选择默认引擎也必须复用原凭据，切换引擎则必须更换请求标识。
+    if engine != 'java_batch':
+        request['engine'] = engine
     source_steps = [step for step in request['steps'] if 'macro' in step]
     if source_steps:
         from .macro_sources import prepare_bundle
@@ -97,9 +112,14 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
     if len(encoded.encode('utf-8')) > 2_000_000:
         raise ValueError('Macro request exceeds 2 MB; split independent work or use external data files')
     normalized = json.loads(encoded)
-    # 在占用请求标识和启动客户端之前检查 Java 数据构造边界（例如 signed 64-bit 整数）。
-    from starbridge.bridge.runner.modifier import java_literal
-    java_literal(normalized['parameters'])
+    if engine == 'python_gateway':
+        # 直接调用 Core 时也不允许 JSON 编码器静默改写非字符串键或将元组转换为列表。
+        if normalized['parameters'] != parameters:
+            raise ValueError('python_gateway parameters must contain only JSON data')
+    else:
+        # 在占用请求标识和启动客户端之前检查 Java 数据构造边界（例如 signed 64-bit 整数）。
+        from starbridge.bridge.runner.modifier import java_literal
+        java_literal(normalized['parameters'])
     normalized['fingerprint'] = hashlib.sha256(encoded.encode('utf-8')).hexdigest()
     return normalized
 
@@ -135,9 +155,21 @@ def execution_result(directory, request_id, state=None):
                      'reason': 'No valid execution receipt; inspect receipt_read and session status before any retry'}
     from .execution_review import review_context, evidence_current
     digest = observed['sha256']
+    engine = request.get('engine', 'java_batch')
+    activity = state.get('execution_activity', {}).get(identifier)
+    if activity is None and engine in ('java_gateway', 'python_gateway'):
+        # 已完成的网关请求可将活动记录移出会话状态。历史记录只补充展示，不用于解除未知写入。
+        from .catalog import read_json
+        try:
+            recorded = read_json(run / 'activity.json')
+            if isinstance(recorded, dict) and isinstance(recorded.get('state'), str):
+                activity = recorded
+        except (OSError, ValueError, RecursionError):
+            pass
     result = {'request_id': request_id, 'fingerprint': request['fingerprint'],
+              'engine': engine,
               'execution': execution, 'receipt': str(receipt), 'receipt_sha256': digest,
-              'request_activity': state.get('execution_activity', {}).get(identifier, {'state': 'unknown'}),
+              'request_activity': activity or {'state': 'unknown'},
               'receipt_read': {key: value for key, value in observed.items() if key != 'document'}}
     review = review_context(request, state, digest, observed['read_status'])
     if review is not None:

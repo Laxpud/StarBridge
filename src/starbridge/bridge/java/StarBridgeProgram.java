@@ -14,6 +14,10 @@ public class StarBridgeProgram extends StarMacro {
     private static final String RELEASE = __RELEASE__;
     private static final String BUILD = __BUILD__;
     private static final String REQUEST_ID = __REQUEST_ID__;
+    private static final String FINGERPRINT = __FINGERPRINT__;
+    private static final String SESSION_TOKEN = __SESSION_TOKEN__;
+    private static final int MAX_RECEIPT_BYTES = __MAX_RECEIPT_BYTES__;
+    private static final int RECEIPT_RESERVE = Math.min(128 * 1024, MAX_RECEIPT_BYTES / 4);
     private static final String INITIALIZATION_EFFECT = __INITIALIZATION_EFFECT__;
     private final Map<String, Object> parameters = __PARAMETERS__;
     private final Map<String, Object> shared = new LinkedHashMap<>();
@@ -28,6 +32,11 @@ public class StarBridgeProgram extends StarMacro {
         Map<String, Object> execution = fields("request_id", REQUEST_ID, "status", "running",
                 "initialization", initialization, "steps", steps, "uncertain", false,
                 "completion_basis", "initialization_and_step_return_with_serializable_result");
+        // 常驻网关的每次检查点都绑定本次请求与会话世代；旧批处理保留原凭据格式。
+        if (FINGERPRINT != null && SESSION_TOKEN != null) {
+            execution.put("fingerprint", FINGERPRINT);
+            execution.put("session_token", SESSION_TOKEN);
+        }
         try {
             __STEP_METADATA__
             sim = getActiveSimulation();
@@ -45,7 +54,7 @@ public class StarBridgeProgram extends StarMacro {
                 __OBJECT_BINDING_SETUP__
             } catch (Exception error) {
                 execution.put("status", "rejected");
-                execution.put("reason", "Object parameter binding failed: " + error);
+                execution.put("reason", diagnostic("Object parameter binding failed: " + error));
                 checkpoint("rejected", before, execution);
                 return;
             }
@@ -60,11 +69,8 @@ public class StarBridgeProgram extends StarMacro {
             } catch (Throwable error) {
                 boolean uncertain = "mutate".equals(INITIALIZATION_EFFECT);
                 initialization.put("status", uncertain ? "uncertain" : "failed");
-                Throwable cause = error.getCause();
                 // 静态初始化失败通常被 ExceptionInInitializerError 包装；保留直接原因，不能只留下空消息。
-                initialization.put("error", fields("type", error.getClass().getName(),
-                        "message", String.valueOf(error.getMessage()), "cause", cause == null ? null :
-                        fields("type", cause.getClass().getName(), "message", String.valueOf(cause.getMessage()))));
+                initialization.put("error", failure(error));
                 execution.put("status", uncertain ? "uncertain" : "failed");
                 execution.put("uncertain", uncertain);
                 execution.put("reason", "Payload initialization failed; user declarations may have partially executed");
@@ -78,31 +84,33 @@ public class StarBridgeProgram extends StarMacro {
                 Map<String, Object> step = steps.get(index);
                 Map<String, Object> result = new LinkedHashMap<>();
                 step.put("status", "running");
-                checkpoint("running", before, execution);
+                // running 已含全部步骤元数据和此前的冻结结果；另为状态、异常和路径变化留出空间。
+                int used = checkpoint("running", before, execution);
+                int budget = MAX_RECEIPT_BYTES - used - RECEIPT_RESERVE;
+                boolean returned = false;
                 try {
                     payload.runStep(index, result);
+                    returned = true;
                     // 先验证输出能够无歧义地序列化；不能把 Java 对象的 toString 当成读取值。
-                    json(result);
-                    step.put("result", freeze(result));
+                    if (MAX_RECEIPT_BYTES == 0) json(result);
+                    step.put("result", MAX_RECEIPT_BYTES == 0 ? freeze(result) : snapshot(result, budget));
                     step.put("status", "completed");
                 } catch (Throwable error) {
                     boolean uncertain = "mutate".equals(step.get("effect"));
                     step.put("status", uncertain ? "uncertain" : "failed");
-                    Throwable cause = error.getCause();
-                    step.put("error", fields("type", error.getClass().getName(), "message", String.valueOf(error.getMessage()),
-                            "cause", cause == null ? null : fields("type", cause.getClass().getName(),
-                                    "message", String.valueOf(cause.getMessage()))));
+                    step.put("error", failure(error));
                     // 完整宏的静态初始化异常常没有顶层消息；结构化结果保留原因，客户端日志保留堆栈。
-                    error.printStackTrace();
-                    // 异常前已写入的观察仍有价值；只保留可序列化的冻结快照，不据此确认步骤完成。
-                    try {
-                        Object partialResult = freeze(result);
-                        json(partialResult);
-                        step.put("result", partialResult);
-                    } catch (Throwable serializationError) {
-                        // 快照失败单独记录，不能覆盖执行异常，也不能让不可序列化值破坏最终凭据。
-                        step.put("serialization_error", fields("type", serializationError.getClass().getName(),
-                                "message", String.valueOf(serializationError.getMessage())));
+                    if (MAX_RECEIPT_BYTES == 0) error.printStackTrace();
+                    if (returned && MAX_RECEIPT_BYTES > 0) {
+                        // 网关步骤已返回，失败的正是结果快照；不能再次展开超限结果或写入部分凭据。
+                        step.put("serialization_error", step.get("error"));
+                    } else {
+                        // 业务异常前的观察仍有价值，但部分结果与正常结果必须遵守相同的总量预算。
+                        try {
+                            step.put("result", snapshot(result, budget));
+                        } catch (Throwable serializationError) {
+                            step.put("serialization_error", detail(serializationError));
+                        }
                     }
                     execution.put("uncertain", uncertain);
                     execution.put("status", index > 0 ? "partial" : uncertain ? "uncertain" : "failed");
@@ -194,17 +202,50 @@ public class StarBridgeProgram extends StarMacro {
                 "simulation_key", sim.getObjectKeyAsString());
     }
 
-    /** 原子替换每个阶段的凭据；进程中断时，旧完整阶段比半份 JSON 更有用。 */
-    private void checkpoint(String status, Map<String, Object> before, Map<String, Object> execution) throws Exception {
+    /** 网关只保存可由控制端解析的完整凭据；独立客户端保持原有写入行为。 */
+    private int checkpoint(String status, Map<String, Object> before, Map<String, Object> execution) throws Exception {
         Path destination = Path.of(RESULT);
         Path temporary = destination.resolveSibling("result.json.tmp");
         String text = json(fields("status", status, "before", before, "after", sessionInfo(), "execution", execution));
+        int size = MAX_RECEIPT_BYTES == 0 ? 0 : text.getBytes(StandardCharsets.UTF_8).length;
+        if (size > MAX_RECEIPT_BYTES) throw new IllegalArgumentException("Gateway receipt exceeds the parsing budget");
         Files.writeString(temporary, text, StandardCharsets.UTF_8);
         try {
             Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException error) {
             Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
         }
+        return size;
+    }
+
+    /** 以冻结后的 JSON 实际 UTF-8 字节计算增量，不按 Java 字符数或单步独立限额计算。 */
+    private static Object snapshot(Object result, int budget) {
+        Object frozen = freeze(result);
+        String text = json(frozen);
+        if (MAX_RECEIPT_BYTES > 0 && (text.length() > budget || text.getBytes(StandardCharsets.UTF_8).length > budget))
+            throw new IllegalArgumentException("Receipt budget exceeded by step result");
+        return frozen;
+    }
+
+    /** 限制网关异常及其直接原因的文本，预留 JSON 控制字符转义开销，避免截断代理对。 */
+    private static String diagnostic(String text) {
+        // 最多两份错误、每份含类型和消息及直接原因的类型和消息；每个字符最多转义成六字节。
+        int limit = RECEIPT_RESERVE / 64;
+        if (MAX_RECEIPT_BYTES == 0 || text.length() <= limit) return text;
+        if (limit > 0 && Character.isHighSurrogate(text.charAt(limit - 1))) limit--;
+        return text.substring(0, limit) + "...";
+    }
+
+    private static Map<String, Object> detail(Throwable error) {
+        return fields("type", diagnostic(error.getClass().getName()),
+                "message", diagnostic(String.valueOf(error.getMessage())));
+    }
+
+    private static Map<String, Object> failure(Throwable error) {
+        Map<String, Object> result = detail(error);
+        Throwable cause = error.getCause();
+        result.put("cause", cause == null ? null : detail(cause));
+        return result;
     }
 
     /** 供步骤构造明确的 JSON 结果；集合为空与未读取必须由步骤分别表达。 */

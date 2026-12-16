@@ -6,11 +6,12 @@
 
 from copy import deepcopy
 
+from .macros import ENGINES
 from .memory_safety import MEMORY_WRITE_POLICY
 
 
 SERVER_INSTRUCTIONS = (
-    'StarBridge 帮助 AI 使用实际版本的 STAR-CCM+ Java API 编写、复用和执行宏，'
+    'StarBridge 帮助 AI 用 Java 或 Python 调用实际版本的 STAR-CCM+ Java API，'
     '接手已有 GUI 算例或在后台连续工作，并按需获取 API 资料、执行依据与工作记忆。'
     '宽范围设置读取优先一个或少量有界宏，不先逐节点遍历再用宏补漏；结构化接口用于少量定位或已知属性。'
     '方法库只作可选起点，可按需取得源码复用，不以适配清单限定能力。任务相关时主动用 '
@@ -62,7 +63,7 @@ USAGE_INSTRUCTIONS = (
     'list_recipes默认短索引，给recipe_id取完整条件/参数，include_source=true取steps/imports/declarations供审阅组合；'
     '已有适用方法无需重新编写，组合须处理helper、步骤和shared冲突。memory:ID 方法须审阅知识/参数并传 expected_revision，检索不执行。'
     '网格和计算默认拒绝触发已有自动保存；任务明确允许时传 allow_existing_autosave=true，不擅自改变用户设置。'
-    'execute_macro 直接在同一已加载会话使用 Java API；完整源码与代码步骤都是正常路径，不必先尝试专门方法；'
+    'execute_macro 默认 java_batch 执行 Java 代码或完整源码；本机绑定 2612 时也可显式选择 java_gateway 或 python_gateway 执行代码步骤，不自动切换引擎。'
     '将已明确步骤集中在一个请求内减少客户端往返，步骤依赖通过 shared 传递。'
     '宏代码有完整权限，effect 只是影响声明；范围内的缺失读取须由步骤显式表达，不能把未读取当空值。'
     '每次宏请求使用稳定 request_id，结果检查 execution.steps，失败或超时先 get_execution，不盲目重试。'
@@ -163,10 +164,11 @@ PARAMETER_DESCRIPTIONS = {
     'request_id': '1–80 个 ASCII 字母、数字、下划线或短横线的稳定任务标识；同会话重复内容仅返回旧凭据，不重新执行。',
     'expected_review_token': 'get_execution.result.review.token 的当前值；绑定原请求、凭据摘要、会话及最近请求。证据或会话改变后须重新审阅，不凭旧标识解除限制。',
     'assessment': '调用者根据已有依据作出的明确判断，含 observations、accepted_scope、remaining_scope 和 evidence；只接受当前状态继续，不认证任务完成，不要求为确认另跑验证。',
-    'steps': '1–200个有序步骤，每项id/effect/scope，code与macro二选一。code是Java方法体；macro含entry_source/entry_class，可明确sources辅助Java和classpath JAR。两种步骤可混用；effect=read|mutate覆盖所有来源代码，失败后剩余步骤不执行。',
-    'working_directory': '宏客户端的绝对工作目录，作用于普通Java相对文件路径。完整宏省略时用共同entry_source父目录，来源目录不同时必须明确；纯code省略沿用请求目录。完整宏resolvePath仍绑定各自原入口文件，不复制资源或算例目录。',
-    'parameters': 'Java 方法体可访问的 JSON 参数对象；数值对应 Long/Double，字符串按数据传递，不作代码模板替换。显式 object_parameters 或记忆契约 object_reference 可在步骤前将 {object_id} 包装绑定为当前 STAR 对象。',
-    'object_parameters': 'execute_macro 中需绑定对象的参数名数组；仅这些参数内精确的 {object_id:当前ID} 包装（含嵌套数组/对象）转换为 STAR 对象。省略不转换；全部绑定通过后才开始用户步骤。',
+    'engine': 'java_batch 支持 Java 方法体及完整宏；java_gateway 和 python_gateway 仅限本机已绑定 2612 的会话，只接受 code，工作目录固定为私有会话子目录。不自动切换引擎，只执行明确受信代码，非沙箱。',
+    'steps': '1–200个有序步骤，每项id/effect/scope。code为Java方法体或python_gateway的Python代码；仅java_batch可混用macro完整源码。effect=read|mutate覆盖全部用户代码，失败后剩余步骤不执行。',
+    'working_directory': '仅java_batch：客户端绝对工作目录，作用于普通Java相对文件路径。完整宏省略时用共同entry_source父目录，来源目录不同时必须明确；纯code省略沿用请求目录。完整宏resolvePath仍绑定各自原入口文件，不复制资源或算例目录。',
+    'parameters': '有限 JSON 参数对象，按数据传递，不作代码模板替换。Java 数值对应 Long/Double；Python 按原 JSON 解析，不绑定对象。',
+    'object_parameters': '仅 Java：需绑定对象的参数名数组；仅这些参数内精确的 {object_id:当前ID} 包装（含嵌套数组/对象）转换为 STAR 对象。省略不转换；全部绑定通过后才开始用户步骤。',
     'imports': 'Java 导入名称数组，如 star.common.*，不含 import 和分号；使用所选 STAR 版本的 API。',
     'declarations': '可选 Java 辅助方法、字段或内部类源码；与步骤一起编译，不是数据或只读沙箱。',
     'intent': 'execute 表示已明确任务，explore 表示探索方案；仅记录意图，不自动获取修改/覆盖权限或创建副本。',
@@ -310,7 +312,16 @@ def tool_input_schema(method, schema):
             'evidence': {'type': 'array', 'minItems': 1, 'maxItems': 50,
                          'items': object_schema({'source': TEXT, 'description': TEXT})}}))
     if method == 'execute_macro':
+        parameters['engine']['enum'] = list(ENGINES)
         parameters['intent']['enum'] = ['execute', 'explore']
+        result['allOf'] = [
+            {'if': {'required': ['engine'], 'properties': {'engine': {'not': {'const': 'java_batch'}}}},
+             'then': {'properties': {'steps': {'items': {'required': ['code']}},
+                                     'working_directory': {'type': 'null'}}}},
+            {'if': {'required': ['engine'], 'properties': {'engine': {'const': 'python_gateway'}}},
+             'then': {'properties': {'object_parameters': {'type': 'null'}, 'imports': {'maxItems': 0},
+                                     'declarations': {'const': ''}}}},
+        ]
         common = {'id': TEXT, 'effect': {'enum': ['read', 'mutate'],
                   'description': '用户代码任何算例修改、计算、导出或外部文件写入均声明mutate；创建新的诊断JSON/CSV也不属于read。用scope限制实际允许的影响。'}, 'scope': TEXT}
         source = object_schema({
@@ -516,7 +527,7 @@ def usage_contract():
             'search_memory': 'result.candidates为有界摘要，保留memory_id/revision/certainty、summary及full_record获取参数；检查read_status/coverage/next_offset。方法全文和代码另用get_memory，案例证据不随搜索或普通读取返回。',
             'list_recipes': '默认view=index，仅含短索引及detail调用参数；选recipe_id读取参数、条件和依据；include_source=true返回source.steps/imports/declarations，不绑定参数或执行STAR。',
             'execute_recipe': 'result.recipe 保存方法来源；检查 result.execution 的逐步状态和各步骤返回的实际状态。',
-            'execute_macro': 'result.execution.status/steps；来源步骤仅证明entrypoint_returned，reported_results标明未提供业务结果。artifacts提供编译与客户端日志路径/大小，不把completed等同任务完成。',
+            'execute_macro': 'result.engine、result.execution.status/steps；来源步骤仅证明entrypoint_returned，reported_results标明未提供业务结果。artifacts提供编译与客户端日志路径/大小，不把completed等同任务完成。',
             'get_execution': '读取原凭据和receipt_read诊断；缺失、损坏与读取失败不冒充未执行。artifacts列固定材料状态/大小/元数据version，artifact_reader保留实际会话范围并指向有界读取。review提供当前审阅token/can_accept，reconciliation与原execution状态分开，evidence_current指出依据是否变化；不重新执行。',
             'read_execution_artifact': 'result.text只含明确请求材料的字节窗口；查看read_status/coverage/encoding、range与next_offset。缺失/不可读/版本不符不等于空文件，日志与原始receipt片段不是已验证执行状态；不轮询STAR或解除未知状态。',
             'reconcile_execution': 'result.reconciliation记录调用者接受的当前状态与依据，不证明原任务完成；检查session_state是否还有其他uncertain_request/pending_reconciliations。'},
@@ -543,22 +554,25 @@ def usage_contract():
             'close': '保存后仍可能 modified=true；不能为关闭而擅自 discard。'},
         'generic_execution': {
             'method': 'execute_macro', 'recovery_method': 'get_execution',
-            'step': {'id': 'stable step identifier', 'code': 'Java方法体，与macro二选一',
-                     'macro': '原样完整宏：entry_source/entry_class及可选sources/classpath；可与code步骤混用',
+            'engines': list(ENGINES), 'engine': PARAMETER_DESCRIPTIONS['engine'],
+            'step': {'id': 'stable step identifier', 'code': 'Java方法体或Python代码，与macro二选一',
+                     'macro': '仅java_batch：原样完整宏，含entry_source/entry_class及可选sources/classpath；可与code步骤混用',
                      'effect': 'read | mutate', 'scope': '调用者声明的目标、值与输出范围，不自动认证覆盖'},
             'source_execution': '所选安装JDK统一编译冻结源码/JAR，拒绝安装库/依赖/源码间重名类；STAR只编译无用户代码的薄启动宏，不二次编译用户程序，不抽取方法或删除package。运行时核对入口类来源后构造、绑定Simulation/原路径、直接execute。原构造器不保证已有Simulation；单请求共享类命名空间和静态状态，不自动注入包装器参数或业务结果。',
             'source_paths': 'working_directory作用于整个客户端；来源宏resolvePath各自沿用原文件位置。不复制算例/资源目录；支持JAR内资源，非空Manifest Class-Path和旧式JAR索引拒绝，外部数据与原生依赖不冻结。',
-            'compiler_boundary': '外部javac显式私有空processorpath，不只依赖-proc:none。通用宏向STAR显式传空用户classpath覆盖设置；安装JDK预编译成功后，纯code及完整源码都用薄启动加载本次class及冻结依赖并临时设TCCL，不二次编译用户程序。仅纯code无法定位安装JDK时保留STAR自行编译；编译失败不回退。包装器/内部类及按需内联的对象解析器只从本次classes加载，其他类型/资源仍父优先；不把用户JAR交给STAR编译器。实际cwd有javac Plugin服务描述符时派发前拒绝；安装/模块配置/环境/目录仍可信，不防同权限并发篡改。普通运行期SPI不同于嵌套STAR源宏编译，后者不自动继承依赖；加载器寿命不证明异步工作完成。',
+            'compiler_boundary': 'java_batch：外部javac显式私有空processorpath，不只依赖-proc:none。通用宏向STAR显式传空用户classpath覆盖设置；安装JDK预编译成功后，纯code及完整源码都用薄启动加载本次class及冻结依赖并临时设TCCL，不二次编译用户程序。仅纯code无法定位安装JDK时保留STAR自行编译；编译失败不回退。包装器/内部类及按需内联的对象解析器只从本次classes加载，其他类型/资源仍父优先；不把用户JAR交给STAR编译器。实际cwd有javac Plugin服务描述符时派发前拒绝；安装/模块配置/环境/目录仍可信，不防同权限并发篡改。普通运行期SPI不同于嵌套STAR源宏编译，后者不自动继承依赖；加载器寿命不证明异步工作完成。',
             'artifact_reading': {'method': 'read_execution_artifact', 'max_result_bytes': 32768,
                 'max_read_bytes': 65536, 'default_read_bytes': 8192,
                 'scope': '固定请求材料，不接受任意路径。成功result的UTF-8 JSON预算不含封套和协议转义，原始读取不先加载整份材料。',
                 'continuation': '零起始字节offset与next_offset；tail要求offset=0。expected_version绑定元数据而非内容哈希，不是恢复review token，也不提供跨调用快照。'},
             'context': {'sim': '当前 Simulation', 'parameters': 'Map<String,Object>；普通值为 JSON，显式引用位置绑定当前 STAR 对象',
                         'shared': '同请求步骤间共享 Java 对象的 Map', 'result': '本步 JSON 输出 Map'},
-            'extensions': 'imports指定类或通配导入，declarations定义字段、辅助方法和内部类；身份及全部对象绑定通过、initialization.running落盘后才初始化。任一步mutate则初始化也声明mutate，全read则初始化声明read。声明覆盖全部用户源码，不是沙箱或副作用检测。',
+            'extensions': '两种 Java 引擎支持 object_parameters、imports 类或通配导入、declarations 字段、辅助方法和内部类；身份及全部对象绑定通过、initialization.running落盘后才初始化。任一步mutate则初始化也声明mutate，全read则初始化声明read。声明覆盖全部用户源码，不是沙箱或副作用检测。',
+            'java_gateway': '用所选安装 JDK 预编译后直接加载本次 class，不经 STAR 源码编译器。两种网关只支持同步步骤，共用会话私有工作目录；整份凭据限 32 MiB，含状态和错误余量。',
+            'python_gateway': '工作进程用绑定安装的 Python 编译每步代码。可用 sim、macro（StarMacro）、jvm、parameters（有限 JSON 对象）、shared（请求内跨步字典）、result（本步 JSON 输出字典，最多嵌套64层）和 bulk_doubles(java_array)（批量读取最多100万个有限 Java double）。不支持 object_parameters、imports 或 declarations。',
             'receipt': 'execution.status 与 steps[].status；partial 保留完成项与未开始项，uncertain 标记本请求未知副作用。结果中的 active_request／uncertain_request（存在时）另表示当前会话限制；本次读取完成不解除先前未知写入。',
             'completion': '步骤返回并写入 JSON 只证明程序完成；不能推断读取覆盖、求解收敛或物理有效性。',
-            'idempotency': '同会话request_id与请求内容及显式源代码/JAR字节绑定；相同内容只返回原凭据。源文件改变或删除后查询旧结果使用get_execution，不重做操作。',
+            'idempotency': '同会话request_id与引擎、请求内容及显式源代码/JAR字节绑定；相同内容只返回原凭据。源文件改变或删除后查询旧结果使用get_execution，不重做操作。',
             'intent': 'execute 为明确任务，explore 为探索。两者均不自动获取试改或覆盖权限。'},
         'working_memory': {
             'schema_version': 2,

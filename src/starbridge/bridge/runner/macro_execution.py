@@ -1,8 +1,8 @@
 """编译并执行通用 Java 步骤，复用 STAR 服务而不复制或重载算例。
 
 执行器不额外调用保存；用户 Java 及 STAR 原有自动保存仍可能写文件，甚至晚于宏凭据。
-每次请求只启动一个客户端；全部步骤在同一宏中完成。源码和逐步凭据保留在
-会话运行目录，用于结果恢复和方法复用，不能用客户端退出码代替任务完成状态。
+每次请求只派发一次，使用独立客户端或显式选择的常驻网关；全部步骤在同一宏中完成。
+源码和逐步凭据保留在会话运行目录，不能用客户端退出码或网关返回代替任务完成状态。
 """
 
 from functools import lru_cache
@@ -18,6 +18,7 @@ import zipfile
 
 from .java_runtime import _JAVAC_ISOLATION_POLICY, _installation, _run_javac, source_text
 from .modifier import java_literal
+from starbridge.core import execution_receipt
 from starbridge.core.session_store import session_version
 
 
@@ -80,6 +81,13 @@ def step_metadata(step):
     return metadata
 
 
+def _gateway_binding(state, request):
+    """网关的本地拒绝与执行凭据绑定同一份请求和会话世代；原客户端凭据不变。"""
+    if request.get('engine') in ('java_gateway', 'python_gateway'):
+        return {'fingerprint': request['fingerprint'], 'session_token': state['session_token']}
+    return {}
+
+
 def render(state, request, result):
     """将数据与源码分别填入入口和延迟初始化的 Payload，不把用户声明放入入口类。
 
@@ -88,12 +96,16 @@ def render(state, request, result):
     """
     template = Path(__file__).resolve().parents[1] / 'java' / 'StarBridgeProgram.java'
     version = session_version(state)
+    binding = _gateway_binding(state, request)
     values = {
         'RESULT': java_literal(str(result)),
         'EXPECTED_KEY': java_literal(state['simulation_key']),
         'RELEASE': java_literal(version['release']),
         'BUILD': java_literal(version['build']),
         'REQUEST_ID': java_literal(request['request_id']),
+        'FINGERPRINT': java_literal(binding.get('fingerprint')),
+        'SESSION_TOKEN': java_literal(binding.get('session_token')),
+        'MAX_RECEIPT_BYTES': str(execution_receipt.MAX_PARSE_BYTES if request.get('engine') == 'java_gateway' else 0),
         'INITIALIZATION_EFFECT': java_literal(declared_effect(request)),
         'PARAMETERS': java_literal(request['parameters']),
         'IMPORTS': '\n'.join('import ' + item + ';' for item in request['imports']),
@@ -121,14 +133,20 @@ def render(state, request, result):
     return text
 
 
-def render_launch(request, directory):
+def launch_class(request):
+    """编译端和网关只按冻结指纹确定启动类，不扫描目录猜测入口。"""
+    return 'StarBridgeLaunch_' + request['fingerprint'][:20]
+
+
+def render_launch(request, directory, *, gateway=False):
     """生成无用户类型编译引用的入口；冻结依赖只在入口编译完成后进入独立运行加载器。"""
-    name = 'StarBridgeLaunch_' + request['fingerprint'][:20]
+    name = launch_class(request)
     runtime_paths = [directory / 'classes', *(directory / item['relative_path']
         for item in request.get('source_bundle', {}).get('dependencies', []))]
     values = {'LAUNCH_CLASS': name, 'PROGRAM_CLASS': java_literal(program_class(request)),
               'PROGRAM_SOURCE': java_literal(str(directory / (program_class(request) + '.java'))),
               'CLASSES': java_literal(str(directory / 'classes')),
+              'CLOSE_RUNTIME': java_literal(gateway),
               'LOCAL_DISCOVERY': java_literal(bool(request.get('object_bindings'))),
               'RUNTIME_PATHS': 'new String[] {' + ', '.join(java_literal(str(path)) for path in runtime_paths) + '}'}
     template = Path(__file__).resolve().parents[1] / 'java' / 'StarBridgeLaunch.java'
@@ -279,66 +297,117 @@ def star_compiler_classpath(directory, working_directory):
     return empty
 
 
-def execute(state, directory, request, timeout, on_client_start, *, on_client_launch=None):
-    """保留请求与阶段凭据，执行一次客户端；超时只终止本次客户端，不终止算例服务。"""
-    result = directory / 'result.json'
-    # 渲染校验在占用 ID 之前完成，确定的本地数据错误不会留下无终态的请求目录。
-    text = render(state, request, result)
-    # 两类请求都准备薄启动候选；实际派发哪一个入口由下面的编译结果决定。
-    # 不伪造source_bundle或改变请求指纹，旧请求仍由会话层直接返回原凭据。
-    launch_name, launch_text = render_launch(request, directory)
+def publish_request(directory, request, *, prepare=None):
+    """原子发布冻结请求；可选的 prepare 先在临时目录补齐源码等材料，失败不占用 ID。"""
     directory.parent.mkdir(parents=True, exist_ok=True)
-    # 请求和源码先在临时目录完整准备，再原子发布 ID；中断不能占用一个缺少请求内容的 ID。
     with tempfile.TemporaryDirectory(prefix='.preparing-', dir=directory.parent) as temporary:
         pending = Path(temporary)
         (pending / 'macro-request.json').write_text(json.dumps(request, ensure_ascii=False, indent=2) + '\n')
+        prepared = prepare(pending) if prepare is not None else None
+        pending.rename(directory)
+    return prepared
+
+
+def reject_request(state, directory, request, error):
+    """仅记录确定未派发的失败；同一 ID 重放时直接读取该终态，不再尝试。"""
+    execution = {'request_id': request['request_id'], **_gateway_binding(state, request),
+                 'status': 'rejected', 'uncertain': False}
+    if request.get('engine') != 'python_gateway':
+        execution['initialization'] = {
+            'status': 'not_started', 'effect': declared_effect(request),
+            'scope': 'Caller declarations and payload construction; effect aggregates all declared steps'}
+    execution.update(steps=[step_metadata(step) for step in request['steps']], reason=str(error))
+    data = {'status': 'rejected', 'after': {'session_path': state['current_file'], 'modified': state['modified']},
+            'execution': execution}
+    result = directory / 'result.json'
+    temporary = result.with_suffix('.tmp')
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+    temporary.replace(result)
+    return data
+
+
+def check_gateway_request(request):
+    """常驻 JVM 不能逐请求切换 cwd，也不接受完整源码和外部依赖。"""
+    if ('source_bundle' in request or request.get('engine', 'java_gateway') != 'java_gateway'
+            or any('code' not in step or 'macro' in step for step in request['steps'])):
+        raise ValueError('Java gateway accepts only Java code steps without a source_bundle')
+    if 'working_directory' in request:
+        raise ValueError('Java gateway does not support working_directory; cwd is fixed to a private '
+                         'session directory. Use absolute paths for file access')
+
+
+def execute(state, directory, request, timeout, on_client_start, *, on_client_launch=None, gateway_dispatch=None):
+    """冻结并执行一次 Java 请求；网关必须预编译成功，由回调负责派发和核对终态。
+
+    独立客户端默认以请求目录为 cwd；网关的普通相对文件路径则基于会话固定的私有目录，
+    跨请求可能重名，应显式使用绝对路径。两者的 resolvePath 都仍绑定请求包装器。
+    """
+    if gateway_dispatch is not None:
+        try:
+            check_gateway_request(request)
+        except ValueError as error:
+            publish_request(directory, request)
+            return reject_request(state, directory, request, error)
+    result = directory / 'result.json'
+    # 渲染校验在占用 ID 之前完成，确定的本地数据错误不会留下无终态的请求目录。
+    text = render(state, request, result)
+    launch_name, launch_text = render_launch(request, directory, gateway=gateway_dispatch is not None)
+
+    def prepare(pending):
         (pending / (program_class(request) + '.java')).write_text(text)
         (pending / (launch_name + '.java')).write_text(launch_text)
-        source_paths, dependencies = [], []
-        if request.get('source_bundle'):
-            from starbridge.core.macro_sources import materialize_bundle
-            sources, jars = materialize_bundle(request['source_bundle'], pending)
-            source_paths = [path.relative_to(pending) for path in sources]
-            dependencies = [path.relative_to(pending) for path in jars]
-        pending.rename(directory)
+        if not request.get('source_bundle'):
+            return [], []
+        from starbridge.core.macro_sources import materialize_bundle
+        sources, jars = materialize_bundle(request['source_bundle'], pending)
+        return ([directory / path.relative_to(pending) for path in sources],
+                [directory / path.relative_to(pending) for path in jars])
+
+    sources, classpath = publish_request(directory, request, prepare=prepare)
     macro = directory / (program_class(request) + '.java')
-    sources = [directory / path for path in source_paths]
     launch = directory / (launch_name + '.java')
-    classpath = [directory / path for path in dependencies]
-
-    def reject(error):
-        """记录已知未派发的准备或启动失败，不把本地错误升级为未知算例修改。"""
-        # 完整保留确定未派发的拒绝，重发同一 ID 只返回此凭据而不会再次尝试。
-        data = {'status': 'rejected', 'after': {'session_path': state['current_file'],
-                'modified': state['modified']}, 'execution': {'request_id': request['request_id'],
-                'status': 'rejected', 'uncertain': False,
-                'initialization': {'status': 'not_started', 'effect': declared_effect(request),
-                                   'scope': 'Caller declarations and payload construction; effect aggregates all declared steps'},
-                'steps': [step_metadata(step) for step in request['steps']], 'reason': str(error)}}
-        temporary = result.with_suffix('.tmp')
-        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
-        temporary.replace(result)
-        return data
-
     try:
-        working_directory = request.get('working_directory', directory)
-        compiler_classpath = star_compiler_classpath(directory, working_directory)
+        if gateway_dispatch is None:
+            working_directory = request.get('working_directory', directory)
+            compiler_classpath = star_compiler_classpath(directory, working_directory)
         compilation = compile_program(state['star'], macro, directory, min(timeout, 90),
                                       sources=sources, classpath=classpath, generated_sources=[launch])
         check_source_entries(request, directory)
         precompiled = compilation['status'] == 'compiled'
+        if gateway_dispatch is not None and not precompiled:
+            raise ValueError('Java gateway requires precompilation with the selected installation JDK')
         if precompiled:
             # 明确的本地准备失败仍在派发前拒绝；不能因缺失产物改用旧入口重试。
-            for name in (program_class(request), launch_name):
+            required = [program_class(request), launch_name]
+            if gateway_dispatch is not None:
+                # 网关不会让 STAR 重编启动宏；其内部加载器和固定的程序内部类也必须已生成。
+                required.extend([launch_name + '$RequestClassLoader', 'StarBridgeProgram$Payload',
+                                 'StarBridgeProgram$PayloadContext'])
+                if request.get('object_bindings'):
+                    required.append('DiscoveryRuntime')
+            for name in required:
                 if not (directory / 'classes' / (name + '.class')).is_file():
                     raise ValueError('Required generated class is absent after compilation: ' + name)
-        batch = launch if precompiled else macro
-        compilation.update(star_compiler_classpath='private_empty_directory',
-                           cwd_plugin_provider='absent_at_preflight',
-                           runtime_loading_plan='dedicated_url_loader' if precompiled else 'star_macro_loader',
-                           runtime_loader_policy='request_local_generated_families_v1' if precompiled else 'star_managed',
-                           star_compiles='generated_launcher_only' if precompiled else 'program_source')
+        if gateway_dispatch is None:
+            compilation.update(star_compiler_classpath='private_empty_directory',
+                               cwd_plugin_provider='absent_at_preflight')
+        compilation.update(runtime_loading_plan='dedicated_url_loader' if precompiled else 'star_macro_loader',
+                           runtime_loader_policy='request_local_generated_families_v1' if precompiled else 'star_managed')
+        if gateway_dispatch is not None:
+            compilation.update(transport='gateway', star_compiles='none', working_directory='session_private_directory')
+        else:
+            compilation.update(star_compiles='generated_launcher_only' if precompiled else 'program_source')
         (directory / 'compilation.json').write_text(json.dumps(compilation) + '\n')
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        return reject_request(state, directory, request, error)
+
+    if gateway_dispatch is not None:
+        # 此后即使是 OSError 也可能发生在用户步骤之后；不能覆盖凭据、降级或重发。
+        data = gateway_dispatch(directory, request, timeout)
+        return dict(data, compilation=compilation, transport='gateway')
+
+    try:
+        batch = launch if precompiled else macro
         command = [state['star'], '-noretry', '-nbuserdir', str(directory.parent.parent / 'client-settings'),
                    '-classpath', str(compiler_classpath)]
         command += ['-host', state['host'], '-port', str(state['port']), '-batch', str(batch), '-noexit']
@@ -346,7 +415,7 @@ def execute(state, directory, request, timeout, on_client_start, *, on_client_la
         environment = dict(os.environ, LANG='en_US.UTF-8', LC_ALL='en_US.UTF-8')
         log = (directory / 'star.log').open('w')
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-        return reject(error)
+        return reject_request(state, directory, request, error)
     with log:
         process = None
         try:
@@ -360,7 +429,7 @@ def execute(state, directory, request, timeout, on_client_start, *, on_client_la
             except (OSError, ValueError) as error:
                 if on_client_launch is not None:
                     on_client_launch('not_started')
-                return reject(error)
+                return reject_request(state, directory, request, error)
             on_client_start(process.pid)
             process.wait(timeout=timeout)
         except BaseException:

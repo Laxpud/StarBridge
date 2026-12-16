@@ -1,7 +1,7 @@
 """为 CLI 与 MCP 提供相同的目录能力、对象读写和显式会话生命周期。
 
-结构化对象接口与通用 Java 步骤共享会话，不自动关闭或重试修改。
-结构化修改不保存；通用 Java 及 STAR 既有自动保存可能写文件，须按实际任务判断。
+结构化对象接口与通用宏共享会话，不自动关闭或重试修改。
+结构化修改不保存；通用宏及 STAR 既有自动保存可能写文件，须按实际任务判断。
 每次调用返回状态封套；局部属性错误和逐步执行状态均保留，不能把调用结束当成任务完成。
 """
 
@@ -182,6 +182,7 @@ class Service:
         """
         from .discovery_policy import TARGET, PROVIDERS, READ_RULES
         from .discovery_write import WRITING_ENABLED
+        from .macros import ENGINES
         versions = [bundle_target(item) for item in BUNDLES]
         # 注册表只证明结构化适配存在；通用入口始终单列，并明确仍需安装编译与运行时身份检查。
         general = {
@@ -190,6 +191,7 @@ class Service:
                 'compatibility': 'requires_selected_installation_compile_and_runtime_identity_check',
                 'runtime_state': 'not_checked', 'registered_catalog_required': False},
             'generic_execution': {'method': 'execute_macro', 'entry_point_available': True,
+                'engines': list(ENGINES), 'gateway_requirement': 'Local session bound to STAR release 2612; code steps only',
                 'coverage': 'Caller-selected STAR Java macro API', 'compatibility': 'per_request_compilation_required',
                 'runtime_state': 'not_checked', 'registered_catalog_required': False,
                 'session_reuse': True, 'ordered_steps': True, 'durable_receipts': True,
@@ -528,10 +530,11 @@ class Service:
 
     def execute_macro(self, session_id, request_id, steps, parameters=None, imports=None,
                       declarations='', intent='execute', timeout=180, object_parameters=None,
-                      working_directory=None, result_view='compact'):
-        """一次连接组合代码方法体和原样完整宏，返回持久逐步凭据；相同标识不重复执行。
+                      working_directory=None, result_view='compact', engine='java_batch'):
+        """按所选引擎执行受信步骤并返回持久凭据；相同标识不重复执行，不自动切换引擎。
 
-        macro 步骤显式选择入口、辅助源码及 JAR，保持原宏自身上下文与路径语义；
+        两种网关仅用于本机已绑定 2612 会话的 code 步骤，Python 参数只传 JSON 数据。
+        默认 Java 批处理另支持 macro 步骤，显式选择入口、辅助源码及 JAR；
         working_directory 作用于整个客户端，不自动复制工程或把来源文件当作数据目录快照。
         方法体可访问 sim、parameters、shared、result；imports 和 declarations 允许
         使用当前 STAR 宏 API 的完整能力。effect 和 scope 是调用者的影响及读取范围声明，
@@ -539,20 +542,22 @@ class Service:
         """
         from .result_view import validate_result_view, project_execution
         validate_result_view(result_view)
+        if engine == 'python_gateway' and object_parameters is not None:
+            raise ValueError('python_gateway does not support object_parameters')
         parameters = {} if parameters is None else parameters
         paths = objects.parameter_reference_paths(parameters, object_parameters)
         result = self._execute_bound_macro(session_id, request_id, steps, parameters, imports,
-                                          declarations, intent, timeout, paths, working_directory)
+                                          declarations, intent, timeout, paths, working_directory, engine)
         return project_execution(result, result_view, session_id, request_id)
 
     def _execute_bound_macro(self, session_id, request_id, steps, parameters=None, imports=None,
                              declarations='', intent='execute', timeout=180, binding_paths=None,
-                             working_directory=None):
+                             working_directory=None, engine='java_batch'):
         """统一准备参数绑定及请求凭据；本地 ID 校验不执行 STAR，实际解析先于所有用户步骤。"""
         from .macros import prepare
         bindings = objects.bind_parameters(session_id, parameters, binding_paths or [])
         request = prepare(request_id, steps, parameters, imports, declarations, intent,
-                          object_bindings=bindings, working_directory=working_directory)
+                          object_bindings=bindings, working_directory=working_directory, engine=engine)
         return self._operate(session_id, 'macro', _timeout(timeout), macro_request=request)
 
     def get_execution(self, session_id, request_id, result_view='compact'):

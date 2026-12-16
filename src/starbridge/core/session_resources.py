@@ -19,7 +19,9 @@ def resource_summary(state):
     records = []
     seen = set()
     references = [('server', state.get('server_process')), ('launcher', state.get('process')),
+                  ('gateway_worker', state.get('gateway_worker')), ('gateway_client', state.get('gateway_client')),
                   ('request_client', client)]
+    references.extend(('gateway_process', identity) for identity in state.get('gateway_processes', []))
     references.extend(('owned_process', identity) for identity in state.get('owned_processes', []))
     for role, identity in references:
         if not isinstance(identity, dict) or type(identity.get('pid')) is not int:
@@ -60,7 +62,7 @@ def resource_summary(state):
     if state.get('state') in ('stopped', 'disconnected', 'failed'):
         disposition = 'connection_closed; inspect registered_processes for remaining resources'
     elif ownership == 'external':
-        disposition = 'external_server_retained; close_session only disconnects and does not stop active clients'
+        disposition = 'external_server_retained; close_session retires the dedicated gateway and disconnects, not the GUI or server'
     elif ownership == 'owned' and blockers:
         disposition = 'owned_server_retained; review blockers and request user decision before saving or discarding'
     elif ownership == 'owned':
