@@ -2,7 +2,7 @@
 
 [返回技术入口](<index.md>) · [日常使用](<../usage.md>) · [需求](<../../StarBridge.md>) · [当前任务](<../../TODO.md>)
 
-当前源码在`f7eef68`架构基础上补充方法源码读取、结果视图和资源摘要；临时客户端与服务生命周期未改变。通用宏是正常操作路径，结构化对象接口是可选辅助。本文说明当前组件如何协作；实际运行范围见[历史任务依据](<../evidence/generic-execution.md>)，不能把源码核对当作新的STAR验证。
+通用宏是正常操作路径，结构化对象接口是可选辅助。一个已绑定的会话可以使用默认临时客户端，也可以在本机 2612 上按需复用专属网关。本文说明组件如何协作；实际运行范围见[网关验收](<../evidence/gateway-2612.md>)和[历史任务依据](<../evidence/generic-execution.md>)。
 
 ## 系统上下文（C4 L1）
 
@@ -30,13 +30,17 @@ flowchart TD
     python -->|派发前编译| javac[安装JDK编译进程]
     python -->|启动| client[临时STAR批处理客户端]
     client -->|连接并执行| server[已有或自有STAR服务]
+    python -->|2612 可选：本地控制通道与会话锁| worker[会话专属 ccmpython3]
+    worker -->|Py4J| gateway[专属 STAR pygateway 客户端]
+    gateway -->|连接并执行| server
+    worker -->|核对请求和发布凭据| runtime
     server -->|加载或显式保存| sim[工程目录中的sim文件]
     python -->|身份和逐步凭据| runtime[运行根中的会话与缓存]
 ```
 
-Core与Runner是调用进程中的Python代码，不是另一个常驻服务。MCP服务和JSON CLI使用同一Core；CLI无需连接MCP。资料查询、记忆查询及执行材料读取不启动STAR客户端。
+MCP服务和JSON CLI使用同一Core；CLI无需连接MCP。调度在调用进程内完成，不设全局守护服务。只有选择网关时才按会话启动工作进程。资料查询、记忆查询及执行材料读取不启动STAR客户端。
 
-算例操作复用已打开的STAR服务，但每次请求仍使用临时批处理客户端；客户端结束不自动关闭服务。连接优先复用匹配算例，必要时才启动自有服务并加载原文件，不默认创建保护副本。独立[文件Runner](<bridge-file.md>)保留自己的每次加载、另存和重载契约，不等同共享会话路径。
+算例操作复用已打开的 STAR 服务；临时客户端结束或[网关退役](<bridge-session.md#2612-网关生命周期>)不自动关闭服务。连接优先复用匹配算例，必要时才启动自有服务并加载原文件，不默认创建保护副本。独立[文件Runner](<bridge-file.md>)保留自己的每次加载、另存和重载契约，不等同共享会话路径。
 
 运行根默认是`~/.starbridge`，可用`STARBRIDGE_HOME`覆盖；项目记忆仍是显式项目目录中的`.starbridge/memory/`覆盖层，可沿用项目约定的共享位置。知识与精简案例证据分别保存，普通检索和读取只处理知识；结构及迁移见[工作记忆](<generic-execution.md#工作记忆的记录与使用>)。源码/JAR快照、凭据和缓存不是算例备份。存储与清理规则只在[会话说明](<bridge-session.md#运行数据与项目产物>)维护；插件依赖环境的独立位置见[分发维护](<distribution.md>)。
 
@@ -62,7 +66,7 @@ flowchart TD
 ### 一次通用请求如何完成
 
 1. Service校验方法和参数。需要对象参数绑定时，先准备当前引用；完整宏的显式源码/JAR由准备模块读取、摘要并冻结，不递归复制工程。
-2. 会话Runner管理互斥、进程与加载对象身份。执行器在派发前用所选安装JDK编译，成功后让STAR只编译薄启动器，再加载本请求的用户程序与冻结依赖。
+2. 会话Runner管理互斥、进程与加载对象身份。Java 用安装 JDK 预编译后，批处理让 STAR 编译薄启动器，网关则直接加载本次编译的入口。Python 由安装随附的解释器在派发前编译全部步骤，逐步执行并冻结结果。
 3. Java包装器在身份与对象绑定通过后开始用户初始化，按步骤记录结果。完整来源宏保持自身构造、路径和`execute()`语义，不自动获得包装器的参数或业务结果容器。
 4. Python整理持久凭据，并独立生成compact/full传输视图与登记进程资源摘要，不改原凭据、不额外启动客户端。相同请求不重新执行；失败、部分完成或未知结果保留原状态，由调用者核查后决定下一步。详细契约见[通用执行](<generic-execution.md>)。
 
@@ -70,7 +74,7 @@ flowchart TD
 
 ### 并发与失败边界
 
-Linux进程身份、会话锁和对象引用帮助确定当前目标，但不阻止GUI或另一运行根并发修改算例，不提供跨客户端事务。`effect`和`scope`是调用者声明，不是Java沙箱。编译、初始化、步骤、客户端进程及整个业务任务的完成必须分别判断。
+Linux进程身份、会话锁和对象引用帮助确定当前目标，但不阻止GUI或另一运行根并发修改算例，不提供跨客户端事务。`effect`和`scope`是调用者声明，不是代码沙箱。编译、初始化、步骤、客户端进程及整个业务任务的完成必须分别判断。
 
 未知写入不会因一次读取成功自动解除，也不自动回滚。通用宏可按已有依据显式接受当前状态；旧结构化修改与保存仍有恢复范围缺口。算法和字段约定见[状态与恢复](<generic-execution.md#完成与恢复>)及[会话身份](<bridge-session.md#身份和失败处理>)。
 
@@ -88,6 +92,8 @@ Linux进程身份、会话锁和对象引用帮助确定当前目标，但不阻
 | [result_view.py](<../../src/starbridge/core/result_view.py>)、[session_resources.py](<../../src/starbridge/core/session_resources.py>) | 独立于执行的结果传输视图、登记进程RSS与保留原因；不改凭据、不自动保存或关闭。 |
 | [session_bridge.py](<../../src/starbridge/bridge/runner/session_bridge.py>)、[server_discovery.py](<../../src/starbridge/bridge/runner/server_discovery.py>)、[lifecycle_execution.py](<../../src/starbridge/bridge/runner/lifecycle_execution.py>) | 服务发现、会话请求与生命周期派发。 |
 | [macro_execution.py](<../../src/starbridge/bridge/runner/macro_execution.py>)、[java_runtime.py](<../../src/starbridge/bridge/runner/java_runtime.py>) | 安装库编译、类冲突检查、启动器生成与客户端执行。 |
+| [gateway_transport.py](<../../src/starbridge/bridge/runner/gateway_transport.py>)、[gateway_worker.py](<../../src/starbridge/bridge/runner/gateway_worker.py>) | 按会话启停与复用、请求核验、控制端和工作进程间的派发与锁传递。 |
+| [gateway_runtime.py](<../../src/starbridge/bridge/runner/gateway_runtime.py>)、[gateway_java.py](<../../src/starbridge/bridge/runner/gateway_java.py>)、[python_steps.py](<../../src/starbridge/bridge/runner/python_steps.py>) | 私有客户端握手与禁止重发、预编译入口加载、Python 步骤和批量数组取回。 |
 | [StarBridgeLaunch.java](<../../src/starbridge/bridge/java/StarBridgeLaunch.java>)、[StarBridgeProgram.java](<../../src/starbridge/bridge/java/StarBridgeProgram.java>) | 薄启动和任务包装器，分别处理运行加载与逐步初始化/执行凭据。 |
 | [GuiPresentation.java](<../../src/starbridge/bridge/java/GuiPresentation.java>) | 官方标准节点模型的路径、属性栏与首层菜单标签；不打开视图或执行动作。 |
 | [environment.py](<../../src/starbridge/core/environment.py>)、[session_store.py](<../../src/starbridge/core/session_store.py>)、[catalog_bundle.py](<../../src/starbridge/core/catalog_bundle.py>) | 安装探测、会话存储与目录资源选择。 |

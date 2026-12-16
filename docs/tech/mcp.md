@@ -2,7 +2,7 @@
 
 [任务用法](<../usage.md>) · [技术入口](<index.md>) · [当前架构](<architecture.md>)
 
-当前源码契约在`f7eef68`基础上增加方法短索引/源码读取、宏结果视图与会话资源摘要；不改变执行架构。历史协议度量保留原基线，不能作为本轮STAR运行依据。变更后的代码须安装并重启MCP连接才能生效。
+当前源码契约包含方法短索引/源码读取、宏结果视图、会话资源摘要及 2612 网关引擎选择。历史协议度量保留原基线，不能作为本轮STAR运行依据。已安装的 MCP 需更新代码并重启连接才能使用新参数。
 
 MCP 和 JSON CLI 共用 Core Service。正常任务以实际版本的 Java API／宏为主：按需取得资料和可靠代码，在同一已加载会话组织读取、判断、修改与回读，再检查逐步凭据和实际结果。结构化对象接口是可选辅助；它们使用契约 schema 2 的 `object_id` 与 `property_id`，结构操作有独立入口，不作为普通属性赋值。
 
@@ -34,7 +34,7 @@ MCP 进程不热重载 Python。源码或插件升级后，应先处理执行中
 {"method": "get_execution", "arguments": {"session_id": "<current session_id>", "request_id": "<original request_id>"}}
 ```
 
-向 `starbridge.execute` 传入的方法及参数使用同样结构。它承载生命周期、宏和记忆写入等可能有副作用的动作；`query` 明确拒绝这些方法。任意 Java 宏即使声明 `effect=read` 仍走 `execute`，不把调用者声明当作代码沙箱。正常业务结果保持原封套、局部状态和 `isError`，不套第二层结果或自动重试；原 SDK 的 Strict 类型与默认值仍生效。
+向 `starbridge.execute` 传入的方法及参数使用同样结构。它承载生命周期、宏和记忆写入等可能有副作用的动作；`query` 明确拒绝这些方法。Java 和 Python 代码即使声明 `effect=read` 仍走 `execute`，不把调用者声明当作代码沙箱。正常业务结果保持原封套、局部状态和 `isError`，不套第二层结果或自动重试；原 SDK 的 Strict 类型与默认值仍生效。
 
 能力展开的成功 `result` 最多32 KiB（32768字节），按 `json.dumps(..., ensure_ascii=False, allow_nan=False)` 的默认分隔符计量 UTF-8 字节，不含外层封套及协议转义；只在完整方法之间分页，不截坏 schema。`limit` 默认16、上限100；分别展开当前 `work` 的9个方法或 `structured` 的10个方法时，不再仅因原默认8项被拆页，但仍受字节预算约束。按 `next_offset` 继续并保持选择不变。末页只说明没有后续页，`coverage.selection_complete` 才表示本页包含整个选择。单项超预算会明确报错，不返回无法推进的空页。
 
@@ -67,7 +67,7 @@ MCP 进程不热重载 Python。源码或插件升级后，应先处理执行中
 | `execute_operation` | `object_id/operation_id/expected/arguments`，可选 `audit` | 相同前后属性结果；仅执行已适配的目录结构操作 |
 | `list_recipes` | 无 | 网格、求解和导出的现成方法、参数契约及证据；不连接 STAR |
 | `execute_recipe` | `request_id/recipe_id`，可选 `parameters/expected_revision/project_dir` | 执行内置方法或已审阅的 `memory:ID`；记忆方法必须匹配修订，不自动绑定历史对象 |
-| `execute_macro` | `request_id/steps`，可选 `parameters/object_parameters/imports/declarations/intent/working_directory` | 同会话组合 `code` 与完整源码 `macro` 步骤；原宏、辅助源码和显式 JAR 原样编译；[路径及结果边界](<generic-execution.md#原样复用完整宏与辅助源码>)；完整宏权限，不是代码沙箱 |
+| `execute_macro` | `request_id/steps`，可选 `engine/parameters/object_parameters/imports/declarations/intent/working_directory/result_view` | 默认 `java_batch` 可混用 `code` 与完整源码 `macro`；本机 2612 可选 `python_gateway` 或 `java_gateway` 执行 `code`；[引擎及参数边界](<generic-execution.md#选择执行引擎>)。`result.engine` 标明引擎，不自动回退，不是沙箱 |
 | `get_execution` | `request_id` | 原宏凭据、读取诊断、活动状态、可用审阅 token，以及固定材料清单与读取指引；不重做操作 |
 | `read_execution_artifact` | `request_id/artifact`，可选 `offset/limit_bytes/tail/expected_version` | 按需读取固定执行材料的字节窗口；区分缺失、变化与正文不完整，见[材料读取](<#按需读取执行材料>)；不启动 STAR、不解除未知结果 |
 | `reconcile_execution` | `request_id/expected_review_token/assessment` | 根据已有依据显式接受当前状态；不重放、不保存、不追认旧任务完成，见[接受条件与边界](<generic-execution.md#根据已有观察接受当前状态>) |
@@ -104,7 +104,7 @@ MCP 进程不热重载 Python。源码或插件升级后，应先处理执行中
 |---|---|
 | `request` | 原请求快照，包括已冻结的源码与参数 |
 | `compiler_log` | 编译日志 |
-| `client_log` | 客户端执行日志 |
+| `client_log` | 独立批处理客户端日志；网关不保存握手与控制台输出，材料可能不存在 |
 | `compilation` | 编译元数据原文 |
 | `receipt` | 原始执行凭据文本，不代替 `get_execution` 的解析与状态判断 |
 
@@ -171,7 +171,7 @@ MCP `content` 中只返回一份 Core JSON 文本，不重复提供 `structuredC
 | `error` | 其他执行或生命周期错误，结合状态和诊断判断 |
 | `partial` | 通用宏有已完成步骤和失败／未知步骤；保留未开始项，不重复执行整组任务 |
 
-会话一次只接受一个 Bridge 请求；状态查询可同时读取记录。只读成功不会解除既有 `uncertain_request`。结构化修改不保存；通用 Java 及 STAR 既有自动保存可能写文件，现成网格／求解方法会先检查。`save_session` 返回实际 `output` 和保存时的 `session_metadata`，不再附带全量 Inspector 快照；需要审查时单独 `inspect_session`。需要持久化验收时重新加载、定位和读取。保存后仍可能 `modified=true`，不能为关闭而擅自丢弃状态。
+会话一次只接受一个 Bridge 请求；状态查询可同时读取记录。只读成功不会解除既有 `uncertain_request`。结构化修改不保存；通用 Java／Python 代码及 STAR 既有自动保存可能写文件，现成网格／求解方法会先检查。`save_session` 返回实际 `output` 和保存时的 `session_metadata`，不再附带全量 Inspector 快照；需要审查时单独 `inspect_session`。需要持久化验收时重新加载、定位和读取。保存后仍可能 `modified=true`，不能为关闭而擅自丢弃状态。
 
 ## 迁移与兼容边界
 

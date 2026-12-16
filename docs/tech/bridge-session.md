@@ -2,7 +2,7 @@
 
 [返回项目入口](../README.cn.md) · [技术文档](index.md) · [当前架构](architecture.md) · [文件 Bridge](bridge-file.md) · [MCP 契约](mcp.md)
 
-StarBridge 优先连接与目标算例匹配的本机 STAR GUI／服务器；可见候选均完成核对且没有匹配时，才启动自有后台服务并直接加载原算例。探测未完成不会被解释为没有已有会话。连接和结构化读写不自动保存，也不创建 `working.sim` 或备份副本；通用宏及 STAR 既有自动保存的边界见[通用执行](<generic-execution.md#修改保存与探索的边界>)。每次请求仍通过临时 Java 批处理客户端执行，客户端退出后 STAR 继续运行。
+StarBridge 优先连接与目标算例匹配的本机 STAR GUI／服务器；可见候选均完成核对且没有匹配时，才启动自有后台服务并直接加载原算例。探测未完成不会被解释为没有已有会话。连接和结构化读写不自动保存，也不创建 `working.sim` 或备份副本；通用宏及 STAR 既有自动保存的边界见[通用执行](<generic-execution.md#修改保存与探索的边界>)。默认使用临时批处理客户端，本机 2612 也可以按会话复用专属网关。客户端退出后 STAR 服务继续运行。
 
 需要 Linux、Python 3.11+、可明确定位安装内 JDK／库的 STAR 安装和许可证。共享 CLI、MCP 与会话 CLI 均先检测实际程序版本并核对可选 `release/build` 预期；加载前独立预编译最小生命周期模板，接入后再核对 server 版本与加载对象。未登记结构化目录不阻止此通用路径，但不代表该版本全部 API 已验证；不替换安装、借用邻近目录或系统 JDK。结构化接口的精确门槛另见[版本说明](<catalog-versions.md>)。
 
@@ -27,7 +27,7 @@ MCP `open_session` 或共享 CLI 的参数示例：
 
 连接没有保存路径的 GUI 算例时，省略 `input`，明确给出 `port` 和 `project_dir`。找不到已有服务会拒绝，不擅自创建空白算例。同一个已登记连接会复用会话 ID、互斥锁和引用世代。
 
-显式从零创建使用 `open_session(create=true, project_dir=...)`，不传 `input`。该模式通过 `-server -new` 创建自有空算例，不复用其他会话、不复制文件、不自动保存。后续在同一会话中执行结构化操作或[通用 Java 步骤](<generic-execution.md>)。
+显式从零创建使用 `open_session(create=true, project_dir=...)`，不传 `input`。该模式通过 `-server -new` 创建自有空算例，不复用其他会话、不复制文件、不自动保存。新建服务时，实测版本 2612 的启动器用 `-assignport`，旧版仍用 `-port`；加入已有服务一律用 `-port`。后续在同一会话中执行[通用步骤](<generic-execution.md#选择执行引擎>)或已适配的结构化操作。
 
 源码会话 CLI 示例：
 
@@ -45,9 +45,16 @@ python3 bridge/runner/session_bridge.py save --session-id SESSION_ID \
 
 `status` 读取会话记录并核对进程身份，不启动 Java 客户端；`modified` 是最近成功请求的值。`inspect` 读取既有 Inspector 范围，不表示完整设置导出。表达式、标签及目录修改的调用方式见[修改说明](modifier.md)与[目录修改](catalog-modifier.md)；这些修改仍只作用于内存。
 
-### 任务结束时的资源说明
+## 2612 网关生命周期
 
-共享Core的会话结果增加 `resources`；宏执行及查询结果位于 `session_state.resources`。摘要只读取本机登记的服务器、启动器和已知请求客户端进程（用 `role` 区分），`client_activity` 另说明记录中的请求状态而非整个客户端进程组已停止的证明；核对PID、启动时刻、进程组和系统启动标识后取得RSS；读取前后身份变化、退出、不可读均明确保留状态。`observed_rss_bytes` 只汇总成功观察的登记进程，不代表完整进程树或PSS，共享页可能重复计算；没有读到数值时返回 `null`，不猜零占用。
+1. 首次显式请求 `python_gateway` 或 `java_gateway` 时才启动所选安装的 `ccmpython3`。它通过 `-host localhost -port P -batch pygateway -pygatewayport 0 -noexit` 加入当前服务，不要求 GUI 预装宏，不使用 GUI 自身的 Console 或任意现存网关。只从自建客户端的管道取得握手，核对私有配置目录和端口，读取后移除认证文件。控制通道、调试日志和结果不传递握手内容；业务代码及自行写入的输出仍由调用者负责。
+2. 同一用户、运行根和会话的 CLI／MCP 调用可交替复用。控制端从 Linux 本地套接字核对对端 UID、PID 和进程身份；工作进程核对会话世代、当前请求、指纹和控制端身份。每次派发前重新确认服务进程、STAR 版本、端口、Simulation key 和路径。GUI 另存导致路径不一致时拒绝本次代码，重新核实目标和绑定后再继续。
+3. 派发前持久登记，工作进程取得同一会话锁的副本后才能执行。调用者消失不会让另一个请求插队。`gateway_returned` 表示本次同步调用已结束，不是工作进程退出；会话保留最近请求及未决、已审阅的活动依据，普通历史活动可从请求目录的 `activity.json` 读取。传输中断不自动重发；即使工作进程已退出，也要检查批处理进程组，不能据此认定发给 STAR 的写入没发生。
+4. 外部会话空闲约 8 秒、自有后台空闲约 300 秒后开始释放专属网关，下次按需重建。改用独立客户端、重新探测已登记会话、显式保存或关闭时也先释放网关。释放不关闭原 GUI 或服务、不保存、不放弃未保存的改动。GUI 期间可能显示 `Batch Running`，部分操作暂时不可用；会话锁不能阻止人在 GUI 中修改目标。需要立即交还外部窗口时用 `close_session`。
+
+## 任务结束时的资源说明
+
+共享Core的会话结果增加 `resources`；宏执行及查询结果位于 `session_state.resources`。摘要只读取本机登记的服务器、启动器、已知请求客户端和网关握手时登记的进程（用 `role` 区分），`client_activity` 另说明记录中的请求状态而非整个客户端进程组已停止的证明；核对PID、启动时刻、进程组和系统启动标识后取得RSS；读取前后身份变化、退出、不可读均明确保留状态。`observed_rss_bytes` 只汇总成功观察的登记进程，不代表完整进程树或PSS，共享页可能重复计算；没有读到数值时返回 `null`，不猜零占用。
 
 `modified`、活动请求及恢复标志来自调用方已有会话记录，资源摘要本身不新建STAR客户端、不刷新dirty状态、不保存或关闭。任务交付须说明 `ownership`、`disposition` 和 `close_considerations`：外部服务只允许断开；自有服务存在dirty、活动或未知状态时保留并由用户决定。即使没有已知阻碍，真正关闭仍须显式调用，并由原生命周期逻辑重新检查。连接已断开也不等于所有进程已退出。
 
@@ -57,7 +64,7 @@ python3 bridge/runner/session_bridge.py save --session-id SESSION_ID \
 
 `close_session` 根据 `ownership` 处理：
 
-- `external`：只将连接标为 `disconnected`，不发送终止信号，不丢弃用户 STAR 中的修改。
+- `external`：退役本连接专属网关并标为 `disconnected`，不向原 GUI 或服务发送终止信号，不丢弃用户 STAR 中的修改。
 - `owned`：核对未保存修改后停止本次拥有的进程，返回 `stopped`。只有明确授权放弃内存状态时才使用 `discard=true`。
 
 历史实测中，STAR 另存后 `isModified()` 仍可能为真；程序不擅自清零或自动丢弃。细分 CLI 使用 `stop --session-id SESSION_ID`，需要放弃自有服务的未保存修改时添加 `--discard`。
@@ -94,6 +101,8 @@ python3 bridge/runner/session_bridge.py save --session-id SESSION_ID \
 新连接时顺便清理超过 30 天、已结束且不需要恢复的新版会话数据；含算例文件的目录不删除。只有所有登记会话均已结束时才清理超过 30 天的 JSON 缓存和未复用的 Java 编译目录；Java 编译与清理共用目录锁。运行中、结果未确认、记录损坏或被其他请求占用的数据保留，不运行额外清理服务。
 
 ## 验证边界
+
+2612 普通 GUI、后台、跨进程复用和故障恢复的实际操作、成本及范围见[网关验收记录](<../evidence/gateway-2612.md>)。下列为更早版本的独立记录。
 
 2602 两份真实翼型快照的[实际接入记录](<../../outputs/requirements-first/airfoil-comparison/records/task-costs.json>)中，默认发现分别只探测3个和4个有声明依据的端口，耗时18.95／26.58秒，均明确读到其他加载文件，没有辅助端口超时；完整打开分别为34.53／43.45秒。旧入口研究曾对同三个既有进程的辅助端口各等待约15秒，但任务、候选数与加载文件并不相同，不能据此给出统一加速比。两份生产快照随后用于[配置与既有升力历史比较](<../../outputs/requirements-first/airfoil-comparison/comparison.md>)，不是为了测量而重复启动。并发状态变化、未知活动拒绝和未决预算分支仍仅经源码复核；本轮未构造故障或新增测试。
 

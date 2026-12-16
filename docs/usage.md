@@ -34,6 +34,27 @@
 
 **操作：**通过`starbridge.execute`调用`execute_macro`，把相关读取、条件判断、修改和回读组织为步骤。现成方法适用时可调用`execute_recipe`，但方法列表不是能力上限。完整宏可原样附带显式辅助源码/JAR；当前纯code没有顶层依赖参数，详见[完整宏用法](<tech/generic-execution.md#原样复用完整宏与辅助源码>)。
 
+**选执行方式：**已有 Java 宏、完整源码、指定工作目录或旧版本，沿用默认 `java_batch`。本机 2612 上，需要根据观察连续做判断时可选 `python_gateway`；已有 Java 方法体或需要在 JVM 内集中处理大量对象时可选 `java_gateway`。两个网关引擎可以在同一会话交替使用。不要换引擎重试一次结果未知的修改。
+
+例如，在已打开的 2612 会话中一次读出区域名称，不需要重开 GUI：
+
+```json
+{
+  "method": "execute_macro",
+  "arguments": {
+    "session_id": "<open_session 返回的标识>",
+    "request_id": "regions-01",
+    "engine": "python_gateway",
+    "steps": [{
+      "id": "regions", "effect": "read", "scope": "当前模拟的区域显示名称",
+      "code": "result['names'] = [r.getPresentationName() for r in sim.getRegionManager().getRegions()]"
+    }]
+  }
+}
+```
+
+JSON CLI 只传内层 `arguments` 对象。相同请求标识只返回原凭据；要观察后续变化，给新的读取分配新标识。网关使用期间，GUI 可能显示 `Batch Running`，部分按钮暂时不可用。交还外部窗口时用 `close_session` 断开，或等待[空闲释放](<tech/bridge-session.md#2612-网关生命周期>)。只运行明确受信的代码。
+
 **结果：**逐项检查步骤与业务结果，而非只看顶层`ok`。普通步骤须返回需要解释的数据；原样宏成功可能仅表示入口返回，必要时追加明确的业务回读。
 
 常用边界：
@@ -57,7 +78,7 @@
 
 `execute_macro/execute_recipe/get_execution` 默认 `result_view="compact"`：逐步状态、错误及未知标志不变，只对 `execution.steps[].result` 使用合计16 KiB预算。超预算的业务结果整项省略，`result_projection.omitted` 给出步骤、原凭据JSON Pointer和字节数；省略正文可能包含局部错误，不能据 `completed` 宣称任务完整。需要正文时用相同 `session_id/request_id` 调用 `get_execution(result_view="full")`，不重新执行宏；原凭据超过既有解析上限或损坏时仍按 `receipt_read` 报告，full不绕过限制。
 
-按返回指引用`read_execution_artifact`读取日志或凭据窗口。日志只有路径不意味着需要重新运行；查询成功也不会自动解除此前未知写入。只有审阅已有依据和当前状态后，才能在支持的范围内使用`reconcile_execution`；它不回滚、不重做，也不认证原任务完成。详见[状态与恢复](<tech/generic-execution.md#完成与恢复>)。
+`result_projection.unavailable` 表示原凭据没有保留的业务数据，不能靠 `full` 补回。按返回指引用`read_execution_artifact`读取日志或凭据窗口。日志只有路径不意味着需要重新运行；查询成功也不会自动解除此前未知写入。只有审阅已有依据和当前状态后，才能在支持的范围内使用`reconcile_execution`；它不回滚、不重做，也不认证原任务完成。详见[状态与恢复](<tech/generic-execution.md#完成与恢复>)。
 
 ## 在GUI接手、保存或结束工作
 
