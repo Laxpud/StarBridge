@@ -671,7 +671,9 @@ def start(args, directory):
         with socket.socket() as probe:
             probe.bind(('0.0.0.0', args.port or 0))
             port = probe.getsockname()[1]
-        command = [star, '-server', '-np', '1', '-noretry', '-loc', '-port', str(port),
+        # 2612 仅在启动服务时用 -assignport；客户端接入和下级进程的端口声明仍用 -port。
+        port_flag = '-assignport' if state['star_version']['release'] == '2612' else '-port'
+        command = [star, '-server', '-np', '1', '-noretry', '-loc', port_flag, str(port),
                    '-portrange', '1']
         command += ['-new'] if getattr(args, 'create', False) else ['-load', str(source)]
         write_json(directory / 'server-command.json', command)
