@@ -1,0 +1,18 @@
+#!/bin/sh
+# 拦截直接在 main/master 分支上的提交；放行合并解决冲突提交与显式授权提交。
+
+branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
+case "$branch" in
+  main|master)
+    git_dir=$(git rev-parse --git-dir 2>/dev/null) || exit 1
+    if [ -f "$git_dir/MERGE_HEAD" ]; then
+      exit 0
+    fi
+    if [ "${ALLOW_MAIN_COMMIT:-0}" = "1" ]; then
+      exit 0
+    fi
+    printf "ERROR: direct commits to '%s' are blocked.\n" "$branch" >&2
+    printf "Switch to 'dev' or a feature branch, or re-run with ALLOW_MAIN_COMMIT=1 if explicitly authorized.\n" >&2
+    exit 1
+    ;;
+esac

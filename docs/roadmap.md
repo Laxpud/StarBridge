@@ -22,7 +22,7 @@
 
 ## 当前里程碑
 
-[按最新需求重构AI宏工作流](<../TODO.md>)：本轮聚焦本机 2612 会话网关与连续操作。任务详情只在TODO维护；下列旧候选不自动成为下一阶段承诺。
+[按最新需求重构AI宏工作流](<../TODO.md>)：本轮聚焦本机 2612 统一会话网关与连续操作；下一阶段已制定[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)（待执行，尚未改动源码）。任务详情只在 TODO 维护；下列旧候选不自动成为下一阶段承诺。
 
 ## Backlog
 
@@ -42,7 +42,7 @@ GUI 接入、保存及特定恢复场景已取得真实运行证据；更广覆�
 
 价值：将已有读写能力组织成可复用的算例工作流。
 
-旧`starbridge-case-audit`最初用于安装测试，已按用户要求删除；当前仅提供[最小安装测试Skill](<../skills/starbridge-install-test/SKILL.md>)，不作为领域能力。`mesh-setup`、`overset-mesh`、`rotor-case`、`oge-case`、`nwse-case`、`vof-setup`和`solver-setup`仍只是历史候选，是否值得实现及交付范围另行确定。
+旧`starbridge-case-audit`最初用于安装测试，已按用户要求删除；当前仅提供[最小安装测试Skill](<../skills/starbridge-install-test/SKILL.md>)，不作为领域能力。面向 2612 真实算例工作流的领域 `SKILL.md` 已纳入[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>) Phase 2（待执行，尚未编写）；`mesh-setup`、`overset-mesh`、`rotor-case`、`oge-case`、`nwse-case`、`vof-setup`和`solver-setup`仍只是历史候选，是否值得实现及交付范围另行确定。
 
 Skills 按已有能力分批推进：只读审查使用发现和读取能力，配置工作流使用相应写入能力，无需等待所有功能齐备。
 
@@ -51,9 +51,9 @@ Skills 按已有能力分批推进：只读审查使用发现和读取能力，�
 <a id="目录覆盖扩展与版本演进"></a>
 <a id="覆盖范围与版本验证"></a>
 
-### 待扩展能力与版本
+### 待扩展能力与版本（计划取消）
 
-价值：完善结构化便利接口及版本证据。范围遵循[当前需求](<../StarBridge.md>)；通用执行不以这些适配为能力上限，下表也不是必须逐项专门适配的清单，后续仍优先复用通用机制。
+状态：按[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)（待执行，尚未改动源码），旧静态目录与运行时发现层的扩展方向已计划取消，并在 Phase 0 从主干移除（完整旧实现已在 `main` `7eaea1a` 打本地留档标签 `archive/structured-catalog`）。以下保留原候选范围说明作为取消前记录，不再继续逐项扩展。
 
 | 范围 | 待扩展内容 |
 |---|---|

@@ -10,11 +10,21 @@
 | 当前实现、接口与源码分工 | [技术文档索引](<docs/tech/index.md>) |
 | 项目定位与需求 | [StarBridge.md](<StarBridge.md>) |
 | 后续候选与未来安排 | [路线图](<docs/roadmap.md>) |
+| 版本变更记录 | [CHANGELOG.md](<CHANGELOG.md>)、[CHANGELOG.zh-CN.md](<CHANGELOG.zh-CN.md>) |
+| 发行包、多端发布与市场同步 | [发行包与插件维护](<docs/tech/distribution.md>) |
 
 ## 本地安装与市场同步
 
 - [DSH 本地安装脚本](<scripts/dsh_local_install.py>)：将本地源码打包并安装到指定 DSH profile。
 - [市场同步脚本](<scripts/sync_vibekits_release.py>)：根据 GitHub Release 更新 Vibekits 元数据并创建待审查 PR。
+
+## 分支与发版红线
+
+- `dev` 为日常开发分支，大改动或并行实验按需从 `dev` 切特性分支（`feat/*`、`fix/*`、`refactor/*`）或 `git worktree` 完成后合回 `dev`；`main` 仅保留正式发布态，若当前位于 `main`/`master`，修改前先提醒并切回开发分支，未经明确授权不直接编辑。
+- 开发期在 `dev`（或特性分支）产生公开或实质改动时，及时同步追加到 [CHANGELOG.md](<CHANGELOG.md>) 和 [CHANGELOG.zh-CN.md](<CHANGELOG.zh-CN.md>) 的 `## [Unreleased]` 下，不提前写入正式版本号与发布日期。
+- 唯一版本校验与同步入口为 `python3 scripts/release_version.py`（统一核对或 `--set` 更新 `package.json`、`.codex-plugin/plugin.json`、`.claude-plugin/plugin.json`、`server.json` 与 `src/starbridge/__init__.py`，不手改单个版本声明）；关键检查命令为 `python3 -m unittest discover -s tests` 与 `python3 scripts/release_version.py`。多端发布、GitHub Actions 及市场同步细节见 [发行包与插件维护](<docs/tech/distribution.md>)。
+- 准备发版、升版本号或合入 `main` 前，主动提醒用户显式调用 `git-release-standard` 执行发版预检与清单。
+- `git merge`、`git rebase`、`git tag`、`git push`、创建远端 Release 与删除分支须先列出完整命令与影响范围，获用户明确授权后执行。
 
 ## README 维护
 

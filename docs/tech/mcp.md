@@ -183,7 +183,7 @@ MCP `content` 中只返回一份 Core JSON 文本，不重复提供 `structuredC
 - 会话结果新增 `resources`，宏结果新增 `session_state.resources`；其中RSS只包含可核对身份的登记进程，dirty是最近记录，不是新的STAR观察。详情见[任务结束时的资源说明](<bridge-session.md#任务结束时的资源说明>)。
 
 
-当前 MCP 默认列表改为三个稳定入口。原业务工具仍注册，原始 MCP `tools/call` 可以按旧名字调用，但客户端可能拒绝显示隐藏工具，或为隐藏名字额外请求工具列表；新接入应使用 `query/execute`，不依赖这种兼容方式。JSON CLI 的业务方法名和调用封套不变，结构化对象契约仍为 schema 2。`search_memory` 响应另有明确迁移：`candidates[].memory` 改为摘要、真实 ID／修订及 `full_record` 获取参数，完整材料通过 `get_memory` 取得；输入新增可选 `offset`，存储与完整读取格式未变。
+当前 MCP 默认列表改为三个稳定入口。原业务工具仍注册，原始 MCP 协议的 `"tools/call"` 请求可以按旧名字调用，但客户端可能拒绝显示隐藏工具，或为隐藏名字额外请求工具列表；新接入应使用 `query/execute`，不依赖这种兼容方式。JSON CLI 的业务方法名和调用封套不变，结构化对象契约仍为 schema 2。`search_memory` 响应另有明确迁移：`candidates[].memory` 改为摘要、真实 ID／修订及 `full_record` 获取参数，完整材料通过 `get_memory` 取得；输入新增可选 `offset`，存储与完整读取格式未变。
 
 此前的对象接口迁移将契约从 1 升至 2。移除 `describe_node`、`read_node_properties`、`modify_node_property`、`relocate_node` 和公开 `modify(request)`；旧参数 `node_id/target/properties/parent` 不再接受，分别使用统一对象、属性选择和父对象 ID。程序与 Skill 应一起更新。
 

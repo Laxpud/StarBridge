@@ -6,9 +6,9 @@
 
 完成条件：通用操作不受专用工具清单限制；GUI与后台连续工作、资料与代码复用及结果依据能支撑已有算例批量工作、问题排查和从零推进任务。不能以若干案例、编译通过或单次execute耗时代替整体达成。
 
-依据：[需求文档](<StarBridge.md>) · [目标与当前差距快照](<docs/specs/spec-2026-11-10-10-07.md>)。
+依据：[需求文档](<StarBridge.md>) · [目标与当前差距快照](<docs/specs/spec-2026-11-10-10-07.md>) · [2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)。
 
-状态：按[基本哲学](<PHILOSOPHY.md>)在已有 `execute_macro` 增加本机 2612 可选网关，默认 Java 批处理和 31 个业务方法保持不变。见[执行引擎选择](<docs/tech/generic-execution.md#选择执行引擎>)及[实机验收](<docs/evidence/gateway-2612.md>)。本轮仅更新仓库，不代表本地安装、发行或全部里程碑完成。
+状态：按[基本哲学](<PHILOSOPHY.md>)在已有 `execute_macro` 增加本机 2612 可选网关，当前源码仍保留默认 Java 批处理和 31 个业务方法；见[执行引擎选择](<docs/tech/generic-execution.md#选择执行引擎>)及[实机验收](<docs/evidence/gateway-2612.md>)。下一阶段已规划[2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)（待执行，尚未改动源码；旧结构化层已在 `main` `7eaea1a` 打本地留档标签 `archive/structured-catalog`）。本轮仅更新仓库，不代表本地安装、发行或全部里程碑完成。
 
 ### 通用入口与直接执行
 
@@ -52,5 +52,13 @@
 - [ ] 以多样真实任务继续检查完整工作链与总成本，不把已完成案例当作能力上限；已有范围统一见[任务依据](<docs/evidence/generic-execution.md>)。
 - [ ] 按实际对象和操作提供必要的GUI对应信息；标准树路径不等于另一窗口的布局、选中项或缓存状态。
 - [ ] 核对并同步本里程碑影响的项目文档；当前交付的文档职责与入口见[技术文档](<docs/tech/index.md>)，后续实现变更仍需同步。
+
+### 2612 统一网关与架构瘦身（待执行）
+
+详细步骤、跨层依赖清单与验收门禁见[2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)；当前尚未改动源码。
+
+- [ ] Phase 0：剥离公用依赖（`read_json`、`java_literal`、`same_value`、`ModificationRejected`、`javadoc.py`），移除旧结构化目录、运行时发现与独立 File Bridge 代码及 9.4 MiB 静态 JSON，收敛 MCP/CLI 工具面并同步打包配置与文档。
+- [ ] Phase 1：本机 2612 会话纯代码步骤默认优先 `python_gateway`，`execute_recipe` 与工作记忆配方接入网关与 Python 配方，优化外部 GUI 空闲/显式释放体验。
+- [ ] Phase 2：补齐 `python_gateway` 可复用 Python 辅助模块机制与面向 2612 真实工作流的领域 `SKILL.md`，以真实 GUI 协同与后台任务完成端到端总耗时验收。
 
 本轮按用户明确授权补充隔离测试，不擅自覆盖用户算例、删除求解数据或关闭既有STAR进程。README仅修正已有错误事实；新增或删减须另行确认。未承诺候选见[路线图](<docs/roadmap.md>)，不自动开始下一里程碑。
