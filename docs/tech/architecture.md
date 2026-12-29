@@ -84,7 +84,8 @@ Linux 进程身份、会话锁和 Simulation key 帮助确定当前目标，但�
 | [service.py](<../../src/starbridge/core/service.py>)、[json_io.py](<../../src/starbridge/core/json_io.py>) | 22 个公开业务方法编排（含 2612 默认引擎选择与 `release_gateway`）、结果封套、严格 JSON 读取与值比较辅助。 |
 | [interface_contract.py](<../../src/starbridge/core/interface_contract.py>)、[interface_exposure.py](<../../src/starbridge/core/interface_exposure.py>) | 当前调用契约（含 `capabilities` 元数据）、默认三个入口、按任务展开方法格式；不读取业务资料。 |
 | [api_docs.py](<../../src/starbridge/core/api_docs.py>)、[guide_docs.py](<../../src/starbridge/core/guide_docs.py>)、[javadoc.py](<../../src/starbridge/core/javadoc.py>) | 安装绑定、官方索引和 HTML 正文解析；保留版本、继承、预算和缺失范围。 |
-| [macros.py](<../../src/starbridge/core/macros.py>)、[macro_sources.py](<../../src/starbridge/core/macro_sources.py>) | 通用请求校验、指纹、完整宏及依赖冻结与物化。 |
+| [macros.py](<../../src/starbridge/core/macros.py>)、[macro_sources.py](<../../src/starbridge/core/macro_sources.py>)、[python_helpers.py](<../../src/starbridge/core/python_helpers.py>) | 通用请求校验、指纹、完整宏及依赖冻结，以及 `python_gateway` 辅助模块冻结、预编译与 SHA-256 指纹绑定。 |
+| [cfd.py](<../../src/starbridge/helpers/cfd.py>) | `python_gateway` 内置 `cfd` 辅助包（安全对象/场函数查找、物理量读写、区域/连续体/报告/监视器/参数/自动保存摘要）。 |
 | [recipes.py](<../../src/starbridge/core/recipes.py>)、[memory.py](<../../src/starbridge/core/memory.py>)、[memory_safety.py](<../../src/starbridge/core/memory_safety.py>) | 8 个内置方法展开、工作记忆记录与检索；写前检查常见认证值并生成无原文诊断，不扫描引用或自动执行。 |
 | [execution_receipt.py](<../../src/starbridge/core/execution_receipt.py>)、[execution_review.py](<../../src/starbridge/core/execution_review.py>)、[execution_artifacts.py](<../../src/starbridge/core/execution_artifacts.py>) | 凭据读取、已有依据审阅及日志/请求材料的有界窗口读取。 |
 | [result_view.py](<../../src/starbridge/core/result_view.py>)、[session_resources.py](<../../src/starbridge/core/session_resources.py>) | 独立于执行的结果传输视图、登记进程 RSS 与保留原因；不改凭据、不自动保存或关闭。 |
@@ -95,7 +96,7 @@ Linux 进程身份、会话锁和 Simulation key 帮助确定当前目标，但�
 | [StarBridgeLifecycle.java](<../../src/starbridge/bridge/java/StarBridgeLifecycle.java>)、[StarBridgeLaunch.java](<../../src/starbridge/bridge/java/StarBridgeLaunch.java>)、[StarBridgeProgram.java](<../../src/starbridge/bridge/java/StarBridgeProgram.java>) | 生命周期模板、薄启动与任务包装器，分别处理身份／保存、运行加载与逐步初始化／执行凭据。 |
 | [GuiPresentation.java](<../../src/starbridge/bridge/java/GuiPresentation.java>) | 官方标准节点模型的路径、属性栏与首层菜单标签；不打开视图或执行动作。 |
 | [environment.py](<../../src/starbridge/core/environment.py>)、[session_store.py](<../../src/starbridge/core/session_store.py>) | 安装探测（含 `gateway_available` 与 `javadoc_root`）及会话存储。 |
-| [插件启动器](<../../integrations/plugin/launch.py>)、[DSH 适配器](<../../integrations/deepseek-harness/>)、[Codex 声明](<../../.codex-plugin/>)、[Claude 声明](<../../.claude-plugin/>) | 三端分发、共享 Python 环境和宿主配置；[安装测试 Skill](<../../skills/starbridge-install-test/>)仅返回固定标记，不承担算例任务指导。 |
+| [插件启动器](<../../integrations/plugin/launch.py>)、[DSH 适配器](<../../integrations/deepseek-harness/>)、[Codex 声明](<../../.codex-plugin/>)、[Claude 声明](<../../.claude-plugin/>) | 三端分发、共享 Python 环境和宿主配置；提供 [STAR-CCM+ 2612 领域工作流 Skill](<../../skills/starbridge-starccm/SKILL.md>) 与[最小安装测试 Skill](<../../skills/starbridge-install-test/SKILL.md>)。 |
 | [Python 发行配置](<../../pyproject.toml>)、[依赖锁](<../../uv.lock>)、[资源清单](<../../MANIFEST.in>)、[Registry 元数据](<../../server.json>)、[DSH 包配置](<../../package.json>) | 发行入口、依赖和打包资源，见[分发维护](<distribution.md>)。 |
 | 根兼容入口：[starbridge.py](<../../starbridge.py>)、[MCP 转发](<../../interfaces/mcp_server.py>)、[会话 Runner 转发](<../../bridge/runner/session_bridge.py>) | 保留旧命令路径，实际实现位于 Python 包内。 |
 

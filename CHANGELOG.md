@@ -13,6 +13,8 @@ Public user-facing release notes in reverse chronological order.
 
 ### Added
 
+- Add `helpers` parameter on `python_gateway` `execute_macro` calls (supporting built-in `"cfd"` helper pack `src/starbridge/helpers/cfd.py` and explicit local `.py` files, pre-dispatch syntax checked, SHA-256 bound into `request_id` fingerprints, and isolated per request without mutating `sys.modules`), exposed via `get_contract` (`capabilities.generic_execution.builtin_helpers`).
+- Add domain workflow skill `skills/starbridge-starccm/` (`SKILL.md` + `agents/openai.yaml`) covering STAR-CCM+ 2612 unified gateway selection, `helpers=["cfd"]`, GUI `release_gateway`, expression unit syntax, `getFunction` trap avoidance, autosave/non-overwrite guards, and working-memory hygiene, packed across all three client manifests alongside `starbridge-install-test`.
 - Add `release_gateway(session_id)` method (bringing the converged surface to 22 business methods across 5 capability groups) and optional `release_gateway=true` flag on `execute_macro` / `execute_recipe` for immediate gateway retirement without closing the session or GUI.
 - Add configurable per-session (`open_session(..., gateway_idle_seconds=...)`) and environment-variable (`STARBRIDGE_GUI_GATEWAY_IDLE_SECONDS`, `STARBRIDGE_OWNED_GATEWAY_IDLE_SECONDS`) gateway idle auto-release timeouts, tightening external GUI default idle timeout from 8s to 5s.
 - Add native `python_gateway` implementations for 7 of 8 built-in recipes (`solver.status`, `solver.step`, `solver.run`, `mesh.generate`, `plot.export`, `table.export`, `report.export`) preserving autosave and `CREATE_NEW` non-overwrite guards, and extend working-memory recipes and `memory_safety` secret checks to support Python recipes.

@@ -1,0 +1,6 @@
+interface:
+  display_name: "StarBridge STAR-CCM+ 工作流"
+  short_description: "用 StarBridge 2612 统一网关、内置辅助函数与工作记忆安全操作 STAR-CCM+ 算例"
+  default_prompt: "使用 $starbridge-starccm 检查、修改或运行当前 STAR-CCM+ 算例。"
+policy:
+  allow_implicit_invocation: true

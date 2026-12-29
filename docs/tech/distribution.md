@@ -6,7 +6,7 @@
 
 ## 交付内容与启动过程
 
-Python 生产代码统一位于 `src/starbridge/`。构建出的 `starbridge-cfd` 包包含 Python 模块及 4 个通用 Java 模板资源（`StarBridgeLifecycle`、`StarBridgeLaunch`、`StarBridgeProgram`、`GuiPresentation`）；不包含 STAR、许可证、完整 Javadoc、旧静态目录 JSON、用户算例或运行产物。源码根目录的兼容脚本只负责转发到包内实现，不提供原顶层内部模块的导入别名。
+Python 生产代码统一位于 `src/starbridge/`（含内置辅助包 `src/starbridge/helpers/cfd.py`）。构建出的 `starbridge-cfd` 包包含 Python 模块及 4 个通用 Java 模板资源（`StarBridgeLifecycle`、`StarBridgeLaunch`、`StarBridgeProgram`、`GuiPresentation`）；不包含 STAR、许可证、完整 Javadoc、旧静态目录 JSON、用户算例或运行产物。源码根目录的兼容脚本只负责转发到包内实现，不提供原顶层内部模块的导入别名。
 
 插件复用同一份源码、Skill 和锁文件，各宿主只适配声明、启动及 Skill 发现。共享启动器依次定位插件根目录、按锁文件摘要选择用户目录环境、运行 `uv sync --frozen --no-dev --extra mcp --no-install-project`，再从插件的 `src/` 启动 `starbridge.mcp`。依赖环境可以复用，业务源码始终来自当前插件安装位置。
 
@@ -20,7 +20,7 @@ Python 生产代码统一位于 `src/starbridge/`。构建出的 `starbridge-cfd
 | [.codex-plugin/](../../.codex-plugin/)、[.claude-plugin/](../../.claude-plugin/) | Codex 和 Claude Code 插件声明 |
 | [integrations/plugin/](../../integrations/plugin/) | 宿主 MCP 启动配置 |
 | [package.json](../../package.json)、[DSH 适配器](../../integrations/deepseek-harness/) | DSH bundle、provider 和可打包文件范围 |
-| [安装测试Skill](<../../skills/starbridge-install-test/SKILL.md>)及[显示配置](<../../skills/starbridge-install-test/agents/openai.yaml>) | 三端共用的最小加载样本，仅返回固定标记；不提供业务工作流或调用MCP/STAR |
+| [STAR-CCM+ 工作流 Skill](<../../skills/starbridge-starccm/SKILL.md>)、[安装测试 Skill](<../../skills/starbridge-install-test/SKILL.md>)及各自 `agents/openai.yaml` | 三端共用的领域工作流 Skill（2612 统一网关、`helpers=["cfd"]`、高频坑位与安全红线）及最小加载测试样本 |
 | [server.json](../../server.json) | 待发布的 MCP Registry 元数据 |
 
 Python 要求 3.11+，普通 CLI 使用标准库；MCP extra 声明 SDK `2.3.0` 和 JSON Schema 依赖。STAR 安装、许可证、本机 Javadoc 与 Java 编译条件见[架构依赖](architecture.md#源码对应关系)。`my-awesome-vibekits` 仓库维护聚合 catalog 和三端市场索引，不复制这里的业务源码。

@@ -28,7 +28,7 @@ CAPABILITIES = {
         'methods': ['discover_installations', 'open_session', 'execute_macro', 'get_execution',
                     'read_execution_artifact', 'session_status', 'release_gateway',
                     'save_session', 'close_session', 'reconcile_execution'],
-        'guidance': '本机 2612 会话执行纯 code 步骤时省略 engine 默认走 python_gateway（含完整源码/working_directory/imports/declarations 或旧版走 java_batch）。GUI 协同完成一批操作后可在 execute_macro/execute_recipe 传 release_gateway=true 或单独调用 release_gateway 立即归还窗口，外部 GUI 默认空闲 5 秒自动释放。已有格式、会话和可靠代码直接复用，不默认获取完整契约。execute_macro/get_execution 默认 compact，超预算业务结果明示省略，需完整结果用 get_execution(result_view=full) 或材料窗口，不能为取正文重跑宏。任务结束报告 session_state.resources 中的驻留资源与保留原因；dirty/未知状态须用户决策，不自动保存或 discard。任意宏即使 effect=read 仍非沙箱，不等于 STAR 原生只读模式。',
+        'guidance': '本机 2612 会话执行纯 code 步骤时省略 engine 默认走 python_gateway（含完整源码/working_directory/imports/declarations 或旧版走 java_batch）；可通过 helpers=["cfd"] 或项目绝对 .py 文件复用辅助代码。GUI 协同完成一批操作后可在 execute_macro/execute_recipe 传 release_gateway=true 或单独调用 release_gateway 立即归还窗口，外部 GUI 默认空闲 5 秒自动释放。已有格式、会话和可靠代码直接复用，不默认获取完整契约。execute_macro/get_execution 默认 compact，超预算业务结果明示省略，需完整结果用 get_execution(result_view=full) 或材料窗口，不能为取正文重跑宏。任务结束报告 session_state.resources 中的驻留资源与保留原因；dirty/未知状态须用户决策，不自动保存或 discard。任意宏即使 effect=read 仍非沙箱，不等于 STAR 原生只读模式。',
     },
     'api': {
         'summary': '按需查实际安装的API签名、继承与用户指南中的操作前提、宏代码和版本说明。',

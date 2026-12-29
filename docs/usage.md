@@ -36,7 +36,7 @@
 
 **选执行方式：**本机 STAR 2612 会话上，纯 `code` 步骤省略 `engine` 时自动走 **`python_gateway`**（高频内置配方如 `solver.status`/`solver.step`/`report.export` 同样默认 `python_gateway`；`objects.gui_locations` 自动走 `java_gateway`）；需要 JVM 内大循环或已有 Java 方法体时显式传 `java_gateway`；已有完整 Java 宏、显式辅助源码/JAR、指定工作目录或旧版本（2602/2510）走 `java_batch`。两个网关引擎可在同一会话交替使用，不要换引擎重试一次结果未知的修改。
 
-例如，在已打开的 2612 会话中一次读出区域名称，不需要重开 GUI（省略 `engine` 即默认 `python_gateway`，附 `release_gateway: true` 可在本次读完后立即释放 GUI 批处理占用）：
+例如，在已打开的 2612 会话中一次读出区域与自动保存摘要，不需要重开 GUI（省略 `engine` 即默认 `python_gateway`，传 `helpers: ["cfd"]` 复用内置辅助模块，附 `release_gateway: true` 可在本次读完后立即释放 GUI 批处理占用）：
 
 ```json
 {
@@ -44,10 +44,11 @@
   "arguments": {
     "session_id": "<open_session 返回的标识>",
     "request_id": "regions-01",
+    "helpers": ["cfd"],
     "release_gateway": true,
     "steps": [{
-      "id": "regions", "effect": "read", "scope": "当前模拟的区域显示名称",
-      "code": "result['names'] = [r.getPresentationName() for r in sim.getRegionManager().getRegions()]"
+      "id": "regions", "effect": "read", "scope": "当前模拟的区域与自动保存摘要",
+      "code": "result['regions'] = helpers.cfd.summarize_regions(sim)\nresult['autosave'] = helpers.cfd.autosave_status(sim)"
     }]
   }
 }

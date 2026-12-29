@@ -2,7 +2,7 @@
 
 [项目入口](../README.cn.md) · [当前任务](../../TODO.md) · [需求文档](<../../StarBridge.md>)
 
-本轮完成 Phase 0 架构瘦身：移除旧静态属性目录、运行时 Bean 发现、Inspector 快照与独立 File Bridge 层，聚焦通用宏执行、2612 统一会话网关、离线官方资料与工作记忆。设计取舍见[基本哲学](<../../PHILOSOPHY.md>)，后续工作见[TODO](<../../TODO.md>)，演进步骤见[重构计划](<../plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)。版本及工作流的实际验证范围以各项证据为准。
+本轮完成 2612 统一网关与架构瘦身 Phase 0–2：移除旧静态属性目录、运行时 Bean 发现、Inspector 快照与独立 File Bridge 层，确立本机 2612 默认 `python_gateway`、Python 配方、内置 `cfd` 辅助模块与领域 `starbridge-starccm` Skill。设计取舍见[基本哲学](<../../PHILOSOPHY.md>)，后续工作见[TODO](<../../TODO.md>)，演进步骤与实测结果见[重构计划](<../plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)。版本及工作流的实际验证范围以各项证据为准。
 
 先读[当前架构](architecture.md)，了解系统上下文、进程、组件和源码分工，再按下列主题查阅。架构页记录核对基线；实现状态与历史实测证据的区别见[接口与文档边界](architecture.md#接口与文档边界)。
 
@@ -10,7 +10,7 @@
 
 | 文档 | 负责的内容 |
 |---|---|
-| [MCP 与共享 Core API](mcp.md) | 三个按需入口、21 个业务方法、参数、结果、JSON CLI 与恢复约定 |
+| [MCP 与共享 Core API](mcp.md) | 三个按需入口、22 个业务方法、参数、结果、JSON CLI 与恢复约定 |
 | [通用执行与工作记忆](<generic-execution.md>) | Python／Java 步骤、完整宏、源码依赖、编译加载、API 与指南、凭据，以及分离的知识和精简案例证据；历史运行记录另见[任务依据](<../evidence/generic-execution.md>) |
 | [2612 网关验收](<../evidence/gateway-2612.md>) | 普通 GUI 与后台实测、三引擎同字段计时、数组传输、驻留成本和故障恢复 |
 | [STAR 会话接入](bridge-session.md) | 连接已有 STAR、启动自有服务、2612 网关生命周期、保存、断开及运行数据 |

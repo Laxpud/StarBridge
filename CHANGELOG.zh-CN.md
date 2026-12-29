@@ -13,6 +13,8 @@
 
 ### 新增
 
+- 为 `python_gateway` 的 `execute_macro` 增加 `helpers` 可复用 Python 辅助模块参数（支持内置 `"cfd"` 辅助包 `src/starbridge/helpers/cfd.py` 与本地 `.py` 绝对路径，派发前语法编译、按 SHA-256 纳入 `request_id` 指纹、按请求隔离加载且不污染 `sys.modules`），并在 `get_contract`（`capabilities.generic_execution.builtin_helpers`）中暴露内置列表。
+- 新增 STAR-CCM+ 2612 领域工作流 Skill `skills/starbridge-starccm/`（`SKILL.md` 与 `agents/openai.yaml`），覆盖统一网关选型、`helpers=["cfd"]`、GUI 释放、单位表达式、场函数静默创建防坑、自动保存/防覆盖与工作记忆规范，与 `starbridge-install-test` 一并纳入三端分发清单。
 - 新增 `release_gateway(session_id)` 业务方法（收敛后的公开接口共 22 个业务方法、5 个能力组），并在 `execute_macro` 与 `execute_recipe` 增加可选 `release_gateway=true` 标志，支持执行完毕后立即释放常驻网关而不关闭会话或原 GUI。
 - 支持通过 `open_session(..., gateway_idle_seconds=...)` 与环境变量（`STARBRIDGE_GUI_GATEWAY_IDLE_SECONDS`、`STARBRIDGE_OWNED_GATEWAY_IDLE_SECONDS`）配置网关空闲释放时长，并将外部 GUI 默认空闲释放从 8 秒缩短至 5 秒。
 - 为 8 个内置配方中的 7 个（`solver.status`、`solver.step`、`solver.run`、`mesh.generate`、`plot.export`、`table.export`、`report.export`）补齐原生 `python_gateway` 实现（保留自动保存预检与 `CREATE_NEW` 不覆盖保护），并扩展工作记忆配方及写前密钥检查以支持 Python 配方。

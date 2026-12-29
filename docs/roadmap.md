@@ -22,7 +22,7 @@
 
 ## 当前里程碑
 
-[按最新需求重构AI宏工作流](<../TODO.md>)：本轮聚焦本机 2612 统一会话网关与架构瘦身；[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)已完成 Phase 0（旧结构化层移除与工具面收敛），Phase 1–2 待执行。任务详情只在 TODO 维护；下列旧候选不自动成为下一阶段承诺。
+[按最新需求重构AI宏工作流](<../TODO.md>)：本轮聚焦本机 2612 统一会话网关与架构瘦身；[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)已完成 Phase 0–2（旧结构化层移除、2612 默认 `python_gateway` 与 Python 配方、可复用 `helpers` 与领域 `starbridge-starccm` Skill 及实机端到端验收），可选 Phase 3（多实例端口发现加速、Windows GUI 协同）保持非阻塞待决候选。任务详情只在 TODO 维护；下列旧候选不自动成为下一阶段承诺。
 
 ## Backlog
 
@@ -42,7 +42,7 @@ GUI 接入、保存及特定恢复场景已取得真实运行证据；更广覆�
 
 价值：将已有读写能力组织成可复用的算例工作流。
 
-旧`starbridge-case-audit`最初用于安装测试，已按用户要求删除；当前仅提供[最小安装测试Skill](<../skills/starbridge-install-test/SKILL.md>)，不作为领域能力。面向 2612 真实算例工作流的领域 `SKILL.md` 已纳入[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>) Phase 2（待执行，尚未编写）；`mesh-setup`、`overset-mesh`、`rotor-case`、`oge-case`、`nwse-case`、`vof-setup`和`solver-setup`仍只是历史候选，是否值得实现及交付范围另行确定。
+旧`starbridge-case-audit`最初用于安装测试，已按用户要求删除；现已新增面向 STAR-CCM+ 2612 真实算例工作流的通用领域 Skill [starbridge-starccm](<../skills/starbridge-starccm/SKILL.md>)（保留[最小安装测试 Skill](<../skills/starbridge-install-test/SKILL.md>)作为加载烟雾测试）。更细分的场景 Skill（`mesh-setup`、`overset-mesh`、`rotor-case`、`oge-case`、`nwse-case`、`vof-setup`和`solver-setup`）仍只是历史候选，是否值得实现及交付范围另行确定。
 
 Skills 按已有能力分批推进：只读审查使用发现和读取能力，配置工作流使用相应写入能力，无需等待所有功能齐备。
 

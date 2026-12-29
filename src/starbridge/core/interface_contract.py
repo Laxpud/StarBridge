@@ -126,6 +126,7 @@ PARAMETER_DESCRIPTIONS = {
     'expected_review_token': 'get_execution.result.review.token 的当前值；绑定原请求、凭据摘要、会话及最近请求。证据或会话改变后须重新审阅，不凭旧标识解除限制。',
     'assessment': '调用者根据已有依据作出的明确判断，含 observations、accepted_scope、remaining_scope 和 evidence；只接受当前状态继续，不认证任务完成，不要求为确认另跑验证。',
     'engine': '可选执行引擎：python_gateway、java_gateway 或 java_batch。省略（null）时，本机已绑定 2612 会话的纯 code 步骤（无完整 macro/working_directory/imports/declarations）自动选用 python_gateway，其余情况默认 java_batch；不自动回退。只执行明确受信代码，非沙箱。',
+    'helpers': '仅 python_gateway：最多 16 个可复用 Python 辅助模块（内置名如 "cfd" 或项目绝对 .py 路径，单文件上限 256 KiB）。派发前语法检查并冻结源码与 SHA-256 纳入请求指纹，步骤中通过 helpers.<name> 或 helpers["<name>"] 访问，不污染 sys.modules。',
     'release_gateway': '仅对网关引擎生效：true 表示本次请求完成后于同一会话锁内立即释放常驻网关客户端并归还内存/GUI 控制权，不关闭会话或 STAR 服务；默认 false。',
     'gateway_idle_seconds': '可选正有限秒数，覆盖本会话 2612 网关空闲自动释放时长（省略按环境变量或默认：外部 GUI 5 秒、自有后台 300 秒）。',
     'steps': '1–200个有序步骤，每项id/effect/scope。code为Java方法体或python_gateway的Python代码；仅java_batch可混用macro完整源码。effect=read|mutate覆盖全部用户代码，失败后剩余步骤不执行。',
@@ -275,13 +276,21 @@ def tool_input_schema(method, schema):
             'evidence': {'type': 'array', 'minItems': 1, 'maxItems': 50,
                          'items': object_schema({'source': TEXT, 'description': TEXT})}}))
     if method == 'execute_macro':
+        from .python_helpers import MAX_HELPERS
         parameters['intent']['enum'] = ['execute', 'explore']
+        if 'helpers' in parameters:
+            for branch in parameters['helpers'].get('anyOf', [parameters['helpers']]):
+                if branch.get('type') == 'array':
+                    branch.update(maxItems=MAX_HELPERS, uniqueItems=True)
+                    branch['items'].update(minLength=1)
         result['allOf'] = [
             {'if': {'required': ['engine'], 'properties': {'engine': {'type': 'string', 'not': {'const': 'java_batch'}}}},
              'then': {'properties': {'steps': {'items': {'required': ['code']}},
                                      'working_directory': {'type': 'null'}}}},
             {'if': {'required': ['engine'], 'properties': {'engine': {'const': 'python_gateway'}}},
              'then': {'properties': {'imports': {'maxItems': 0}, 'declarations': {'const': ''}}}},
+            {'if': {'required': ['engine'], 'properties': {'engine': {'enum': ['java_batch', 'java_gateway']}}},
+             'then': {'properties': {'helpers': {'anyOf': [{'type': 'null'}, {'type': 'array', 'maxItems': 0}]}}}},
         ]
         common = {'id': TEXT, 'effect': {'enum': ['read', 'mutate'],
                   'description': '用户代码任何算例修改、计算、导出或外部文件写入均声明mutate；创建新的诊断JSON/CSV也不属于read。用scope限制实际允许的影响。'}, 'scope': TEXT}
@@ -398,7 +407,7 @@ def usage_contract():
                         'shared': '同请求步骤间共享对象的 Map', 'result': '本步 JSON 输出 Map'},
             'extensions': '两种 Java 引擎支持 imports 类或通配导入、declarations 字段、辅助方法和内部类；身份检查通过、initialization.running落盘后才初始化。任一步mutate则初始化也声明mutate，全read则初始化声明read。声明覆盖全部用户源码，不是沙箱或副作用检测。',
             'java_gateway': '用所选安装 JDK 预编译后直接加载本次 class，不经 STAR 源码编译器。两种网关只支持同步步骤，共用会话私有工作目录；整份凭据限 32 MiB，含状态和错误余量。',
-            'python_gateway': '工作进程用绑定安装的 Python 编译每步代码。可用 sim、macro（StarMacro）、jvm、parameters（有限 JSON 对象）、shared（请求内跨步字典）、result（本步 JSON 输出字典，最多嵌套64层）和 bulk_doubles(java_array)（批量读取最多100万个有限 Java double）。不支持 imports 或 declarations。',
+            'python_gateway': '工作进程用绑定安装的 Python 编译每步代码与可选 helpers。可用 sim、macro（StarMacro）、jvm、parameters（有限 JSON 对象）、shared（请求内跨步字典）、result（本步 JSON 输出字典，最多嵌套64层）、helpers（冻结辅助模块命名空间，如 helpers.cfd 或 helpers["cfd"]）和 bulk_doubles(java_array)（批量读取最多100万个有限 Java double）。不支持 imports 或 declarations。',
             'receipt': 'execution.status 与 steps[].status；partial 保留完成项与未开始项，uncertain 标记本请求未知副作用。结果中的 active_request／uncertain_request（存在时）另表示当前会话限制；本次读取完成不解除先前未知写入。',
             'completion': '步骤返回并写入 JSON 只证明程序完成；不能推断读取覆盖、求解收敛或物理有效性。',
             'idempotency': '同会话request_id与引擎、请求内容及显式源代码/JAR字节绑定；相同内容只返回原凭据。源文件改变或删除后查询旧结果使用get_execution，不重做操作。',

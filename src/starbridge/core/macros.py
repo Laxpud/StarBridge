@@ -22,11 +22,12 @@ def request_identifier(value):
 
 
 def prepare(request_id, steps, parameters=None, imports=None, declarations='', intent='execute',
-            *, working_directory=None, engine='java_batch'):
+            *, working_directory=None, engine='java_batch', helpers=None):
     """校验并冻结同一引擎的有序步骤；参数作为数据注入，不对代码作字符串模板替换。
 
     网关只接受 code，使用固定的私有会话子目录。Python 代码和参数不经过 Java 转换，
-    语法由工作进程使用绑定安装的 Python 检查，避免主机解释器版本影响执行。
+    可选 helpers（内置名称或项目绝对 .py 路径）在派发前读取、语法检查并按 SHA-256 冻结，
+    工作进程直接执行冻结源码，避免运行期读盘漂移或污染 sys.modules。
     Java 批处理可选 code 方法体或 macro 完整源码。code 能访问 sim、parameters、
     shared 与 result；完整宏保持自身类和方法，绑定当前算例后调用公开 execute，
     不会自动获得包装器的参数或输出容器。shared 只在本次代码步骤之间传递 Java 对象，
@@ -41,6 +42,8 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
         raise ValueError(f'engine must be one of: {", ".join(ENGINES)}')
     if engine != 'java_batch' and working_directory is not None:
         raise ValueError('working_directory is only supported by java_batch')
+    if engine != 'python_gateway' and helpers not in (None, []):
+        raise ValueError('helpers is only supported by python_gateway')
     if engine == 'python_gateway' and (imports not in (None, []) or declarations != ''):
         raise ValueError('python_gateway does not support imports or declarations')
     if intent not in ('execute', 'explore'):
@@ -78,6 +81,14 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
     # 旧请求没有 engine；显式选择默认引擎也必须复用原凭据，切换引擎则必须更换请求标识。
     if engine != 'java_batch':
         request['engine'] = engine
+    if helpers not in (None, []):
+        from .python_helpers import prepare_helpers, validate_frozen_helpers
+        if isinstance(helpers, list) and all(isinstance(item, dict) for item in helpers):
+            frozen_helpers = validate_frozen_helpers(helpers)
+        else:
+            frozen_helpers = prepare_helpers(helpers)
+        if frozen_helpers:
+            request['helpers'] = frozen_helpers
     source_steps = [step for step in request['steps'] if 'macro' in step]
     if source_steps:
         from .macro_sources import prepare_bundle

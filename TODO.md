@@ -8,7 +8,7 @@
 
 依据：[需求文档](<StarBridge.md>) · [目标与当前差距快照](<docs/specs/spec-2026-11-10-10-07.md>) · [2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)。
 
-状态：按[基本哲学](<PHILOSOPHY.md>)已完成[2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)的 **Phase 0**（移除旧结构化层及 9.4 MiB 静态 JSON，留档于 `main` `7eaea1a` 标签 `archive/structured-catalog`）与 **Phase 1**（本机 2612 纯代码与高频配方默认 `python_gateway`、7 个内置配方与工作记忆支持 Python 配方、新增 `release_gateway` 及 `release_gateway=true` 原子释放、外部 GUI 空闲释放默认缩短至 5 秒且可配；公开业务方法共 22 个）。Phase 2 待执行；本轮仅更新 `dev` 仓库，不代表本地安装、发行或全部里程碑完成。
+状态：按[基本哲学](<PHILOSOPHY.md>)已完成[2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)的 **Phase 0–2**（Phase 0 移除旧结构化层及 9.4 MiB 静态 JSON，留档于 `main` `7eaea1a` 标签 `archive/structured-catalog`；Phase 1 确立本机 2612 默认 `python_gateway`、7 个 Python 内置配方、工作记忆 Python 配方及 `release_gateway`；Phase 2 新增 `python_gateway` 可复用 `helpers` 与内置 `cfd` 辅助包、领域工作流 Skill `starbridge-starccm` 并通过三端打包与本机 2612 后台/GUI 端到端实测；公开业务方法共 22 个）。可选 Phase 3 保持非阻塞待决；本轮仅更新 `dev` 仓库，不代表外部发版或全部里程碑完成。
 
 ### 通用入口与直接执行
 
@@ -59,6 +59,6 @@
 
 - [x] Phase 0：剥离公用依赖（`core/json_io.py`、`core/javadoc.py`、`java_runtime.py`、`session_bridge.py`），移除旧结构化目录、运行时发现与独立 File Bridge 代码及 9.4 MiB 静态 JSON，业务方法收敛至 21 个并同步打包配置与文档；152 项离线/2612 `ccmpython3` 单元测试、2612 `javac` 预编译检查及 `release_version.py` 全部通过。
 - [x] Phase 1：本机 2612 会话纯代码步骤与 7 个内置配方默认优先 `python_gateway`（`objects.gui_locations` 自动走 `java_gateway`），工作记忆支持 Python 配方及写前密钥拦截，新增 `release_gateway`、`release_gateway=true` 与可配空闲超时（外部 GUI 默认 5 秒）；164 项离线/2612 `ccmpython3` 单测及本机 2612 后台与隔离 GUI 实测全部通过（热请求中位 4.47 ms、`solver.status` 26.3 ms、`report.export` 38.8 ms、`solver.step` 34.5 ms、释放网关 ~0.63–0.73 s 并回收 ~515 MiB 内存）。
-- [ ] Phase 2：补齐 `python_gateway` 可复用 Python 辅助模块机制与面向 2612 真实工作流的领域 `SKILL.md`，以真实 GUI 协同与后台任务完成端到端总耗时验收。
+- [x] Phase 2：补齐 `python_gateway` `helpers` 可复用辅助模块机制与内置 `cfd` 辅助包（`src/starbridge/helpers/cfd.py`）、落地 STAR-CCM+ 2612 领域工作流 Skill `skills/starbridge-starccm/` 并同步三端打包与 `dsh_local_install.py --pack-only` 检查；171 项离线/2612 `ccmpython3` 单测及本机 2612 端到端实测全部通过（后台 8 轮总墙钟 18.09 s、5 次热操作合计 121.4 ms；隔离 GUI 3 轮总墙钟 12.27 s、单次调用完成读取+修改+回读+原子释放且原 GUI 保持存活）。
 
 本轮按用户明确授权补充隔离测试，不擅自覆盖用户算例、删除求解数据或关闭既有STAR进程。README仅修正已有错误事实；新增或删减须另行确认。未承诺候选见[路线图](<docs/roadmap.md>)，不自动开始下一里程碑。

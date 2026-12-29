@@ -420,7 +420,8 @@ def execute_macro(session_id: StrictStr, request_id: StrictStr, steps: list[dict
                   timeout: StrictFloat = 180,
                   working_directory: StrictStr | None = None,
                   result_view: StrictStr = 'compact', engine: StrictStr | None = None,
-                  release_gateway: StrictBool = False) -> types.CallToolResult:
+                  release_gateway: StrictBool = False,
+                  helpers: list[StrictStr] | None = None) -> types.CallToolResult:
     """用 Python 或 Java 调用当前安装的 STAR API。只运行明确受信代码，不自动切换引擎。
 
     steps 每项有 id/effect/scope，effect=read或mutate，导出/保存/计算均为mutate。
@@ -429,11 +430,13 @@ def execute_macro(session_id: StrictStr, request_id: StrictStr, steps: list[dict
     imports 或 declarations）自动选用 python_gateway，其余情况默认 java_batch。
     java_gateway 和 python_gateway 仅限本机已绑定 2612，仅支持 code，工作目录固定为私有会话子目录。
     release_gateway=true 在网关请求完成后立即释放网关客户端并归还 GUI 控制权/内存，不关闭会话。
+    python_gateway 支持 helpers=["cfd", "/abs/project/helper.py"]（最多16个、单文件<=256 KiB）：
+    派发前检查语法并冻结源码与 SHA-256 纳入请求指纹，步骤中通过 helpers.cfd / helpers["cfd"] 访问，不污染 sys.modules。
     Python 由工作进程用该安装 Python 编译，提供 sim、macro（StarMacro）、jvm、parameters（有限 JSON）、
-    shared（请求内跨步字典）、result（本步 JSON 输出字典）和 bulk_doubles(java_array) 批量读取最多100万个
+    shared（请求内跨步字典）、result（本步 JSON 输出字典）、helpers 和 bulk_doubles(java_array) 批量读取最多100万个
     有限 double；不支持 imports/declarations。Python 结果嵌套最多64层；整份凭据解析上限32 MiB，网关仅支持同步工作。
     两种 Java 引擎的 code 方法体都能访问 sim/parameters/shared/result；仅 java_batch 可混用完整 macro 源码与 JAR。
-    request_id 须为稳定任务标识：与解析后的有效 engine 及请求内容绑定，重发同一内容只返回原凭据，变更内容或引擎须新标识。
+    request_id 须为稳定任务标识：与解析后的有效 engine、helpers 及请求内容绑定，重发同一内容只返回原凭据，变更内容或引擎须新标识。
     超时或部分完成先 get_execution，不盲目重试。explore 仅标记探索，不授权试改或自动复制。
     result_view=compact 只对 steps[].result 使用合计16 KiB预算；超出的整项结果显式省略，
     用 get_execution(result_view=full) 取正文，不重新执行。完成时说明 session_state.resources。

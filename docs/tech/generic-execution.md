@@ -87,6 +87,7 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 
 - `sim` 是当前 Simulation，`macro` 是官方 StarMacro，`jvm` 可访问 Java 类。直接使用所选版本的 Java API；Py4J 重载选择与 Java 源码编译不完全等价。
 - `parameters` 是 JSON 数据字典；`shared` 可在本请求步骤间传递 Java 对象。每步有新的全局名字与 `result`，步骤结束时冻结结果；不把网关代理当成可序列化数据或跨请求引用。
+- **可复用 Python 辅助模块（`helpers`）**：仅当有效引擎为 `python_gateway` 时可传 `helpers=["cfd", "/abs/path/to/helper.py"]`（单请求最多 16 个、每文件最多 256 KiB、严格 UTF-8、派发前先语法编译并按 SHA-256 纳入 `request_id` 指纹，改文件后须换新 `request_id`）。每个辅助模块在独立 `types.ModuleType` 中执行（不写入 `sys.modules`，不跨请求泄漏状态），通过 `helpers.<name>` 或 `helpers["<name>"]` 访问。内置 `cfd` 辅助包（`src/starbridge/helpers/cfd.py`）提供：`has_object`、`find_object`、`get_field_function`（先检查 `hasFunction`/`hasObject`，避免缺失时静默创建派生场函数）、`read_quantity`、`set_quantity`、`set_definition`、`summarize_regions`、`summarize_continua`、`summarize_reports`、`summarize_monitors`、`list_parameters`、`autosave_status`。
 - 对返回 Java `double[]` 的方法，可用 `values = bulk_doubles(array)` 一次取回数组文本并解析为 Python 浮点列表。例如已有报告监视器时，`values = bulk_doubles(monitor.getAllYValues())`；只需摘要时返回 `result.update(count=len(values), last=values[-1] if values else None)`。数组必须为 `double[]`，最多一百万项，非有限值或长度不符会失败。它避免逐项 RPC，不减少 Java 侧计算，不是无界流式传输。大型对象树也可直接用 `java_gateway` 在 JVM 内汇总。
 - `result` 只接受 JSON 对象，嵌套深度至多 64。整份 Python 凭据受 32 MiB 解析上限约束，并为状态与错误预留空间；默认 `compact` 另限制返回的业务正文。需要大量输出时显式选定文件和影响范围，写文件声明 `mutate`。
 

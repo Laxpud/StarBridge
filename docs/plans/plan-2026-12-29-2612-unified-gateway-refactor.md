@@ -1,6 +1,6 @@
 # STAR-CCM+ 2612 统一网关与架构瘦身计划
 
-**状态：进行中（Phase 0、Phase 1 已完成并验收，Phase 2 待执行）**
+**状态：主体已完成（Phase 0–2 全部完成并验收；可选 Phase 3 保持非阻塞待决）**
 
 - 计划日期：2026-12-29
 - 工作分支：`dev`（删除旧模块前已在 `main` 基线 `7eaea1a` 创建本地留档标签 `archive/structured-catalog`）
@@ -94,7 +94,15 @@ GUI 协同场景与后台独立场景**统一**通过受管 `ccmpython3` 启动�
    - 补充引擎默认选择、Python 配方校验/执行、显式释放网关的离线单元测试；
    - 在本机 STAR 2612 普通 GUI 与自有后台会话上实测默认引擎读写、Python 配方执行、GUI 释放与超时/异常恢复，记录实测结果。
 
-### Phase 2：攻克准备成本与端到端提速
+### Phase 2：攻克准备成本与端到端提速（已完成）
+
+**交付结果**：已全部落地并通过离线测试、三端打包装箱与实机 2612 端到端验收——
+- **可复用 Python 辅助模块（`helpers`）**：在 `execute_macro` 新增 `helpers` 参数（限 `python_gateway`，支持内置 `"cfd"` 及本地 `.py` 绝对路径，最多 16 个、每文件上限 256 KiB、派发前编译并按 SHA-256 纳入 `request_id` 指纹、按请求隔离在独立 `types.ModuleType` 中不污染 `sys.modules`）；内置 `src/starbridge/helpers/cfd.py` 提供 12 个防御性 CFD 辅助函数并在 `get_contract().capabilities.generic_execution.builtin_helpers` 声明；
+- **领域工作流 Skill 与打包同步**：新增 `skills/starbridge-starccm/SKILL.md` 与 `agents/openai.yaml`（通过 `agent-skill-standard` `audit_skills.py --strict` 零错误零警告），保留 `skills/starbridge-install-test/`；更新 `package.json`、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json` 并经 `scripts/dsh_local_install.py --pack-only` 实测确认 `.tgz` 正确包含 `skills/starbridge-starccm/*` 与 `src/starbridge/helpers/cfd.py` 且不含已删除目录 JSON；
+- **实机 STAR 2612 Build `21.06.007-R8` 端到端验收**（临时副本，事后清理干净且原件 SHA-256 未变）：
+  - **工作流 A（后台批量，8 轮调用，总墙钟 18.091 s）**：`open_session` 11.411 s（RSS 451.3 MiB）→ `helpers=["cfd"]` 全量摘要冷连 4.376 s（RSS 962.4 MiB，且验证 `get_field_function` 缺失返回 `None` 不静默创建）→ `"cfd"` + 自定义 `.py` 辅助模块创建 `<1 deg>` 全局角度参数并回读 47.37 ms → `solver.step(1)` 35.50 ms（迭代 5→6）→ `report.export` 23.04 ms → `bulk_doubles` 读 6 点历史 15.45 ms（5 次热操作合计仅 **121.36 ms**）→ `release_gateway` 1.38 s（RSS 回落至 456.0 MiB）→ `close_session`；
+  - **工作流 B（隔离普通 2612 GUI，3 轮 Bridge 调用，总 Bridge 墙钟 12.268 s）**：`open_session` 接入 7.381 s → 单次 `execute_macro(helpers=["cfd"], release_gateway=True)` 合并完成区域/自动保存检查、区域改名、回读与恢复并在同锁内释放网关（合计 4.886 s，其中网关释放 628.1 ms，原 GUI 进程与 STAR 服务保持存活）→ `close_session` 干净断开；
+- **离线验证**：171 项离线 + 2612 `ccmpython3` 单测全部通过、`scripts/release_version.py` 通过、全部活动文档审计零报错零警告。
 
 **目标**：解决历史复杂任务中“单次执行只要几秒，但查 API、拼辅助代码和排错花费数十分钟”的真正瓶颈。
 

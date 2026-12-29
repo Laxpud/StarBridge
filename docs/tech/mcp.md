@@ -2,7 +2,7 @@
 
 [任务用法](<../usage.md>) · [技术入口](<index.md>) · [当前架构](<architecture.md>)
 
-当前源码契约（Phase 1 完成后）提供 3 个稳定 MCP 入口、22 个业务方法（5 个能力组）和 1 个契约资源，包含 2612 默认 `python_gateway`、Python 内置与记忆配方、显式网关释放（`release_gateway`）、方法短索引/源码读取、宏结果视图与会话资源摘要。旧结构化目录、运行时发现与独立 File Bridge 对应的 10 个方法和 `starbridge://catalog/{release}` 资源已移除。历史协议度量保留原基线，不能作为本轮 STAR 运行依据。已安装的 MCP 需更新代码并重启连接才能使用新接口。
+当前源码契约（Phase 2 完成后）提供 3 个稳定 MCP 入口、22 个业务方法（5 个能力组）和 1 个契约资源，包含 2612 默认 `python_gateway`、`helpers` 可复用 Python 辅助模块（内置 `cfd` 辅助包与本地 `.py` 文件）、Python 内置与记忆配方、显式网关释放（`release_gateway`）、方法短索引/源码读取、宏结果视图与会话资源摘要。旧结构化目录、运行时发现与独立 File Bridge 对应的 10 个方法和 `starbridge://catalog/{release}` 资源已移除。历史协议度量保留原基线，不能作为本轮 STAR 运行依据。已安装的 MCP 需更新代码并重启连接才能使用新接口。
 
 MCP 和 JSON CLI 共用 Core Service。正常任务以实际版本的官方 API／宏为主：按需取得资料和可靠代码，在同一已加载会话组织读取、判断、修改与回读，再检查逐步凭据和实际结果。具体契约与实际证据见[通用执行与工作记忆](<generic-execution.md>)；实现与真实 STAR 验证的区别见[验证边界](bridge-session.md#验证边界)。
 
@@ -49,7 +49,7 @@ MCP 进程不热重载 Python。源码或插件升级后，应先处理执行中
 | `release_gateway` | `work` / `execute` | `session_id` | 立即释放本会话常驻 2612 网关并回收 JVM 内存，保持会话与原 GUI/服务不变；空闲时幂等（`was_running=false`） |
 | `save_session` | `work` / `execute` | `session_id`，可选 `output` | 省略写回，给新路径另存；`output` 为实际绝对路径 |
 | `close_session` | `work` / `execute` | `session_id`，可选 `discard` | 外部会话断开并退役网关，自有服务检查修改状态后停止 |
-| `execute_macro` | `work` / `execute` | `session_id/request_id/steps`，可选 `engine/release_gateway/parameters/imports/declarations/intent/working_directory/result_view` | 本机 2612 纯 `code` 请求省略 `engine` 时默认 `python_gateway`；含 Java 字段或非 2612 默认 `java_batch`；`release_gateway=true` 在执行后立即释放网关；见[引擎及参数边界](<generic-execution.md#选择执行引擎>) |
+| `execute_macro` | `work` / `execute` | `session_id/request_id/steps`，可选 `engine/helpers/release_gateway/parameters/imports/declarations/intent/working_directory/result_view` | 本机 2612 纯 `code` 请求省略 `engine` 时默认 `python_gateway`（仅 `python_gateway` 支持 `helpers`，含内置 `"cfd"` 与本地 `.py` 绝对路径）；含 Java 字段或非 2612 默认 `java_batch`；`release_gateway=true` 在执行后立即释放网关；见[引擎及参数边界](<generic-execution.md#选择执行引擎>) |
 | `get_execution` | `work` / `query` | `session_id/request_id`，可选 `result_view` | 原宏凭据、读取诊断、活动状态、可用审阅 token，以及固定材料清单与读取指引；不重做操作 |
 | `read_execution_artifact` | `work` / `query` | `session_id/request_id/artifact`，可选 `offset/limit_bytes/tail/expected_version` | 按需读取固定执行材料的字节窗口；区分缺失、变化与正文不完整，见[材料读取](<#按需读取执行材料>)；不启动 STAR、不解除未知结果 |
 | `reconcile_execution` | `work` / `execute` | `session_id/request_id/expected_review_token/assessment` | 根据已有依据显式接受当前状态；不重放、不保存、不追认旧任务完成，见[接受条件与边界](<generic-execution.md#根据已有观察接受当前状态>) |

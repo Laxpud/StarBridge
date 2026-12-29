@@ -1,7 +1,7 @@
 {
   "name": "starbridge",
   "version": "0.1.2",
-  "description": "Operate STAR-CCM+ through local MCP; includes a minimal skill-loading check.",
+  "description": "Operate STAR-CCM+ through local MCP with a 2612 unified gateway workflow skill and install smoke check.",
   "author": {
     "name": "Laxpud"
   },
@@ -18,8 +18,8 @@
   "mcpServers": "./integrations/plugin/codex.mcp.json",
   "interface": {
     "displayName": "StarBridge",
-    "shortDescription": "STAR-CCM+ MCP and Skill test",
-    "longDescription": "Operate STAR-CCM+ through local MCP; includes a minimal skill-loading check.",
+    "shortDescription": "STAR-CCM+ MCP and 2612 workflow skill",
+    "longDescription": "Operate STAR-CCM+ through local MCP with a 2612 unified gateway workflow skill and install smoke check.",
     "developerName": "Laxpud",
     "category": "Productivity",
     "capabilities": [
@@ -28,6 +28,7 @@
     ],
     "websiteURL": "https://github.com/Laxpud/StarBridge",
     "defaultPrompt": [
+      "Use $starbridge:starbridge-starccm to inspect or modify a local STAR-CCM+ case.",
       "Use $starbridge:starbridge-install-test to check whether the bundled test skill is loaded."
     ]
   }

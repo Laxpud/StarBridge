@@ -277,12 +277,13 @@ class Service:
     def execute_macro(self, session_id, request_id, steps, parameters=None, imports=None,
                       declarations='', intent='execute', timeout=180,
                       working_directory=None, result_view='compact', engine=None,
-                      release_gateway=False):
+                      release_gateway=False, helpers=None):
         """按所选或默认引擎执行受信步骤并返回持久凭据；相同标识不重复执行，不自动切换引擎。
 
         省略 engine 时，本机已绑定 2612 会话的纯 code 步骤（无完整 macro、working_directory、
         imports 或 declarations）自动选用 python_gateway，其余情况默认 java_batch。
-        两种网关仅用于本机已绑定 2612 会话的 code 步骤，Python 参数只传 JSON 数据。
+        两种网关仅用于本机已绑定 2612 会话的 code 步骤，Python 参数只传 JSON 数据；
+        python_gateway 可通过 helpers 加载内置模块（如 "cfd"）或项目绝对 .py 文件（冻结源码并纳入指纹）。
         默认 Java 批处理另支持 macro 步骤，显式选择入口、辅助源码及 JAR；
         release_gateway=true 在网关请求完成后于同一会话锁内立即释放网关客户端，不关闭会话或 GUI。
         """
@@ -296,18 +297,20 @@ class Service:
         release_after = bool(release_gateway and effective_engine != 'java_batch')
         result = self._execute_macro_request(session_id, request_id, steps, parameters, imports,
                                              declarations, intent, timeout, working_directory,
-                                             effective_engine, release_gateway=release_after)
+                                             effective_engine, release_gateway=release_after,
+                                             helpers=helpers)
         if 'gateway_release' in result and isinstance(result['gateway_release'].get('session_state'), dict):
             result = {**result, 'session_state': result['gateway_release']['session_state']}
         return project_execution(result, result_view, session_id, request_id)
 
     def _execute_macro_request(self, session_id, request_id, steps, parameters=None, imports=None,
                                declarations='', intent='execute', timeout=180,
-                               working_directory=None, engine='java_batch', release_gateway=False):
+                               working_directory=None, engine='java_batch', release_gateway=False,
+                               helpers=None):
         """统一准备请求凭据并派发给会话执行器。"""
         from .macros import prepare
         request = prepare(request_id, steps, parameters, imports, declarations, intent,
-                          working_directory=working_directory, engine=engine)
+                          working_directory=working_directory, engine=engine, helpers=helpers)
         return self._operate(session_id, 'macro', _timeout(timeout), macro_request=request,
                              release_gateway=release_gateway)
 
@@ -406,6 +409,7 @@ class Service:
 def contract():
     """给客户端提供稳定的状态、能力与恢复约定，供 CLI 和 MCP Resource 同源读取。"""
     from .interface_contract import usage_contract
+    from .python_helpers import BUILTIN_HELPERS
     return {
         'schema_version': 2, 'methods': list(METHODS), 'transport': 'local',
         'statuses': {
@@ -429,6 +433,7 @@ def contract():
                 'method': 'execute_macro',
                 'entry_point_available': True,
                 'engines': list(ENGINES),
+                'builtin_helpers': list(BUILTIN_HELPERS),
                 'default_engine_rule': 'python_gateway for pure code steps on local STAR 2612 sessions; java_batch otherwise',
                 'gateway_requirement': 'Local session bound to STAR release 2612; code steps only',
                 'coverage': 'Caller-selected STAR Java macro API via Java or Python',

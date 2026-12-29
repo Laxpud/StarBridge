@@ -9,10 +9,39 @@ from functools import partial
 import json
 import math
 import sys
+import types
 
 from starbridge.core import macros
 from starbridge.core.execution_receipt import MAX_PARSE_BYTES
+from starbridge.core.python_helpers import compile_frozen_helpers
 from .macro_execution import step_metadata
+
+
+class _HelperNamespace:
+    """只读的请求级辅助模块容器，同时支持属性访问（helpers.cfd）与下标访问（helpers['cfd']）。"""
+
+    def __init__(self, modules):
+        self._modules = dict(modules)
+
+    def __getattr__(self, name):
+        if name in self._modules:
+            return self._modules[name]
+        raise AttributeError(f'Helper module not loaded: {name}')
+
+    def __getitem__(self, name):
+        return self._modules[name]
+
+    def __contains__(self, name):
+        return name in self._modules
+
+    def __iter__(self):
+        return iter(self._modules)
+
+    def __len__(self):
+        return len(self._modules)
+
+    def keys(self):
+        return self._modules.keys()
 
 
 class GatewayInterrupted(RuntimeError):
@@ -30,27 +59,29 @@ def _interrupted(gateway, error):
 
 def _prepare(request):
     """复用请求边界校验并取得参数副本，不让用户步骤更改持久请求的内容。"""
-    fields = {'engine', 'request_id', 'steps', 'parameters', 'imports', 'declarations', 'intent', 'fingerprint'}
+    fields = {'engine', 'request_id', 'steps', 'parameters', 'imports', 'declarations', 'intent', 'fingerprint', 'helpers'}
     if (not isinstance(request, dict) or request.get('engine') != 'python_gateway'
             or not {'request_id', 'steps', 'parameters'} <= request.keys() <= fields
             or type(request['parameters']) is not dict):
         raise ValueError('Expected a python_gateway request with a JSON parameters object')
     prepared = macros.prepare(request['request_id'], request['steps'], request['parameters'],
                               request.get('imports'), request.get('declarations', ''),
-                              request.get('intent', 'execute'), engine='python_gateway')
+                              request.get('intent', 'execute'), engine='python_gateway',
+                              helpers=request.get('helpers'))
     if 'fingerprint' in request and request['fingerprint'] != prepared['fingerprint']:
         raise ValueError('Python request fingerprint does not match its contents')
     return prepared
 
 
 def _compile(request):
-    programs = []
+    helper_programs = compile_frozen_helpers(request.get('helpers'))
+    step_programs = []
     for step in request['steps']:
         try:
-            programs.append(compile(step['code'], f"<step {step['id']}>", 'exec', dont_inherit=True))
+            step_programs.append(compile(step['code'], f"<step {step['id']}>", 'exec', dont_inherit=True))
         except (SyntaxError, ValueError, OverflowError, RecursionError) as error:
             raise ValueError(f"Cannot compile Python step {step['id']}: {error}") from error
-    return programs
+    return step_programs, helper_programs
 
 
 def validate(request):
@@ -176,20 +207,49 @@ def execute(gateway, state, directory, request, *, before=None, programs=None):
                  'status': 'running', 'steps': steps, 'uncertain': False,
                  'completion_basis': 'step_return_with_serializable_result'}
     data = {'status': 'running', 'before': before, 'after': before, 'execution': execution}
-    # 控制端与安装随附的 Python 版本未必相同。worker 也须先编译全部步骤，不能边做边编译。
+    # 控制端与安装随附的 Python 版本未必相同。worker 也须先编译全部辅助模块与步骤，不能边做边编译。
     try:
         if programs is None:
-            programs = _compile(request)
+            step_programs, helper_programs = _compile(request)
+        else:
+            step_programs, helper_programs = programs
     except ValueError as error:
         execution.update(status='rejected', reason=str(error))
         data['status'] = 'rejected'
         _checkpoint(directory, data)
         return data
 
+    bulk = partial(_bulk_doubles, gateway.jvm)
+    loaded_helpers = {}
+    for helper_name, helper_filename, helper_code in helper_programs:
+        module = types.ModuleType(f'starbridge_helper_{helper_name}')
+        module.__file__ = helper_filename
+        module.__dict__['bulk_doubles'] = bulk
+        module.__dict__['sim'] = gateway.sim
+        module.__dict__['macro'] = gateway.macro
+        module.__dict__['jvm'] = gateway.jvm
+        try:
+            exec(helper_code, module.__dict__)
+        except BaseException as error:
+            uncertain = any(step['effect'] == 'mutate' for step in request['steps'])
+            execution.update(
+                status='uncertain' if uncertain else 'failed',
+                uncertain=uncertain,
+                reason=f'Python helper module {helper_name} failed to initialize',
+                helper=helper_name,
+                error=_error(error),
+            )
+            data['status'] = 'uncertain' if uncertain else 'error'
+            _checkpoint(directory, data)
+            if _interrupted(gateway, error) or gateway.interrupted:
+                raise GatewayInterrupted('Discard the interrupted Python gateway') from error
+            return data
+        loaded_helpers[helper_name] = module
+
     context = {'sim': gateway.sim, 'macro': gateway.macro, 'jvm': gateway.jvm,
                'parameters': request['parameters'], 'shared': {},
-               'bulk_doubles': partial(_bulk_doubles, gateway.jvm)}
-    for index, (step, program) in enumerate(zip(steps, programs)):
+               'bulk_doubles': bulk, 'helpers': _HelperNamespace(loaded_helpers)}
+    for index, (step, program) in enumerate(zip(steps, step_programs)):
         step['status'] = 'running'
         size = _checkpoint(directory, data)
         namespace = {**context, '__builtins__': vars(builtins).copy(), '__name__': '__main__', 'result': {}}
