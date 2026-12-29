@@ -11,7 +11,7 @@ import time
 
 from . import session_bridge as sessions
 from .gateway_runtime import Gateway
-from .gateway_transport import address, peer_pid, remaining
+from .gateway_transport import address, peer_pid, remaining, resolve_gateway_idle_seconds
 from starbridge.core.macros import request_identifier
 
 
@@ -78,7 +78,7 @@ def serve(directory, ready):
     """每次只服务一个控制连接。外部窗口短闲时释放批处理占用，自有后台允许较长复用。"""
     initial = json.loads((directory / 'session.json').read_text())
     bound = _binding(initial)
-    idle = 8 if initial['ownership'] == 'external' else 300
+    idle = resolve_gateway_idle_seconds(initial)
     gateway = None
     with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as listener:
         listener.bind(address(directory, os.getpid()))

@@ -9,11 +9,11 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 
-from starbridge.bridge.runner import session_bridge
+from starbridge.bridge.runner import gateway_transport, session_bridge
 from starbridge.bridge.runner.session_bridge import ModificationRejected
 from .json_io import read_json
 from .macros import ENGINES
-from .session_store import new_session_directory, session_directory, public_session
+from .session_store import new_session_directory, session_directory, public_session, session_supports_gateway
 from .memory_safety import (MEMORY_WRITE_METHODS, MemorySensitiveDataError, ensure_safe_memory_data,
                             sensitive_data_rejection, memory_argument_rejection)
 
@@ -21,7 +21,7 @@ from .memory_safety import (MEMORY_WRITE_METHODS, MemorySensitiveDataError, ensu
 METHODS = (
     'get_contract', 'discover_installations', 'search_api', 'read_api',
     'search_guide', 'read_guide',
-    'open_session', 'session_status', 'save_session', 'close_session',
+    'open_session', 'session_status', 'save_session', 'close_session', 'release_gateway',
     'execute_macro', 'get_execution', 'read_execution_artifact', 'reconcile_execution',
     'list_recipes', 'execute_recipe',
     'search_memory', 'get_memory', 'get_memory_evidence', 'record_memory', 'update_memory',
@@ -170,6 +170,29 @@ class Service:
         args = SimpleNamespace(action=action, timeout=_timeout(timeout), **values)
         return session_bridge.operate(args, directory)
 
+    def _session_gateway_available(self, session_id):
+        """只读核对已绑定会话是否支持本机 2612 网关，不启动客户端或修改会话。"""
+        try:
+            state = read_json(session_directory(session_id) / 'session.json')
+        except (OSError, ValueError):
+            return False
+        return session_supports_gateway(state)
+
+    def _resolve_macro_engine(self, session_id, steps, imports, declarations, working_directory, engine):
+        """省略 engine 时：本机 2612 纯 code 步骤默认选 python_gateway，否则选 java_batch。"""
+        if engine is not None:
+            return engine
+        pure_code = (
+            isinstance(steps, list) and bool(steps)
+            and all(isinstance(step, dict) and 'code' in step and 'macro' not in step for step in steps)
+            and working_directory is None
+            and imports in (None, [])
+            and declarations == ''
+        )
+        if pure_code and self._session_gateway_available(session_id):
+            return 'python_gateway'
+        return 'java_batch'
+
     def search_memory(self, query, context=None, limit=5, project_dir=None, offset=0):
         """仅搜索知识关键词，默认返回五条短摘要；不读取或搜索案例证据。"""
         from .memory import search_memory
@@ -206,70 +229,87 @@ class Service:
         return list_recipes(recipe_id, include_source)
 
     def execute_recipe(self, session_id, request_id, recipe_id, parameters=None,
-                       expected_revision=None, project_dir=None, timeout=180, result_view='compact'):
+                       expected_revision=None, project_dir=None, timeout=180, result_view='compact',
+                       engine=None, release_gateway=False):
         """执行显式选中的内置方法或 memory:ID，复用同一宏通道的逐步凭据。
 
-        记忆必须先审阅且提供当前修订；检索本身从不执行方法。未声明影响时按 mutate
-        保守处理，不把来源或一次成功当成当前适用性证明。已有输出不影响旧请求重放。
+        省略 engine 时，本机 2612 会话自动优先选择 python_gateway（仅支持 Java 的配方选
+        java_gateway），其他安装默认 java_batch。记忆必须先审阅且提供当前修订；检索本身
+        从不执行方法。未声明影响时按 mutate 保守处理，已有输出不影响旧请求重放。
         """
-        from .recipes import prepare_recipe, validate_recipe, validate_parameters
+        from .recipes import prepare_memory_recipe, prepare_recipe, resolve_builtin_engine
         from .result_view import validate_result_view, project_execution
         validate_result_view(result_view)
+        if type(release_gateway) is not bool:
+            raise ValueError('release_gateway must be a boolean')
         if not isinstance(recipe_id, str) or not recipe_id:
             raise ValueError('recipe_id must be non-empty text')
         parameters = {} if parameters is None else parameters
+        gateway_available = self._session_gateway_available(session_id)
         if recipe_id.startswith('memory:'):
             if type(expected_revision) is not int or expected_revision < 1:
                 raise ValueError('Memory recipe execution requires the reviewed expected_revision')
             memory = self.get_memory(recipe_id[len('memory:'):], project_dir)
             if memory['revision'] != expected_revision:
                 raise ValueError('Memory recipe revision changed; review it again before execution')
-            recipe = validate_recipe(memory.get('recipe'))
-            prepared = {'steps': [{'id': 'recipe', 'code': recipe['code'],
-                         'effect': recipe.get('effect', 'mutate'),
-                         'scope': recipe.get('scope', 'Explicitly selected memory recipe')
-                                  + f' [{recipe_id}, revision {expected_revision}]'}],
-                        'imports': recipe['imports'], 'declarations': recipe.get('declarations', ''),
-                        'parameters': validate_parameters(recipe['parameters'], parameters)}
+            prepared = prepare_memory_recipe(
+                memory.get('recipe'), parameters, engine=engine, recipe_id=recipe_id,
+                expected_revision=expected_revision, gateway_available=gateway_available)
+            effective_engine = prepared['engine']
             provenance = {'recipe_id': recipe_id, 'memory_revision': expected_revision,
-                          'applicability': memory['applicability'], 'certainty': memory['certainty']}
+                          'applicability': memory['applicability'], 'certainty': memory['certainty'],
+                          'engine': effective_engine}
         else:
             if expected_revision is not None or project_dir is not None:
                 raise ValueError('expected_revision and project_dir apply only to memory recipes')
-            prepared = prepare_recipe(recipe_id, parameters)
+            effective_engine = resolve_builtin_engine(recipe_id, engine, gateway_available=gateway_available)
+            prepared = prepare_recipe(recipe_id, parameters, engine=effective_engine)
             provenance = {key: value for key, value in prepared.items()
                           if key not in ('steps', 'imports', 'declarations', 'parameters')}
+        release_after = bool(release_gateway and effective_engine != 'java_batch')
         result = self._execute_macro_request(session_id, request_id, timeout=timeout,
+                    engine=effective_engine, release_gateway=release_after,
                     **{key: prepared[key] for key in ('steps', 'imports', 'declarations', 'parameters')})
+        if 'gateway_release' in result and isinstance(result['gateway_release'].get('session_state'), dict):
+            result = {**result, 'session_state': result['gateway_release']['session_state']}
         return project_execution({**result, 'recipe': provenance}, result_view, session_id, request_id)
 
     def execute_macro(self, session_id, request_id, steps, parameters=None, imports=None,
                       declarations='', intent='execute', timeout=180,
-                      working_directory=None, result_view='compact', engine='java_batch'):
-        """按所选引擎执行受信步骤并返回持久凭据；相同标识不重复执行，不自动切换引擎。
+                      working_directory=None, result_view='compact', engine=None,
+                      release_gateway=False):
+        """按所选或默认引擎执行受信步骤并返回持久凭据；相同标识不重复执行，不自动切换引擎。
 
+        省略 engine 时，本机已绑定 2612 会话的纯 code 步骤（无完整 macro、working_directory、
+        imports 或 declarations）自动选用 python_gateway，其余情况默认 java_batch。
         两种网关仅用于本机已绑定 2612 会话的 code 步骤，Python 参数只传 JSON 数据。
         默认 Java 批处理另支持 macro 步骤，显式选择入口、辅助源码及 JAR；
-        working_directory 作用于整个客户端，不自动复制工程或把来源文件当作数据目录快照。
-        方法体可访问 sim、parameters、shared、result；imports 和 declarations 允许
-        使用当前 STAR 宏 API 的完整能力。effect 和 scope 是调用者的影响及读取范围声明，
-        不是代码沙箱或自动覆盖保证。explore 不授予试改当前用户算例的额外权限。
+        release_gateway=true 在网关请求完成后于同一会话锁内立即释放网关客户端，不关闭会话或 GUI。
         """
         from .result_view import validate_result_view, project_execution
         validate_result_view(result_view)
+        if type(release_gateway) is not bool:
+            raise ValueError('release_gateway must be a boolean')
         parameters = {} if parameters is None else parameters
+        effective_engine = self._resolve_macro_engine(session_id, steps, imports, declarations,
+                                                      working_directory, engine)
+        release_after = bool(release_gateway and effective_engine != 'java_batch')
         result = self._execute_macro_request(session_id, request_id, steps, parameters, imports,
-                                             declarations, intent, timeout, working_directory, engine)
+                                             declarations, intent, timeout, working_directory,
+                                             effective_engine, release_gateway=release_after)
+        if 'gateway_release' in result and isinstance(result['gateway_release'].get('session_state'), dict):
+            result = {**result, 'session_state': result['gateway_release']['session_state']}
         return project_execution(result, result_view, session_id, request_id)
 
     def _execute_macro_request(self, session_id, request_id, steps, parameters=None, imports=None,
                                declarations='', intent='execute', timeout=180,
-                               working_directory=None, engine='java_batch'):
+                               working_directory=None, engine='java_batch', release_gateway=False):
         """统一准备请求凭据并派发给会话执行器。"""
         from .macros import prepare
         request = prepare(request_id, steps, parameters, imports, declarations, intent,
                           working_directory=working_directory, engine=engine)
-        return self._operate(session_id, 'macro', _timeout(timeout), macro_request=request)
+        return self._operate(session_id, 'macro', _timeout(timeout), macro_request=request,
+                             release_gateway=release_gateway)
 
     def get_execution(self, session_id, request_id, result_view='compact'):
         """读取已有凭据和资源摘要；full 取完整业务结果，不启动客户端或重复执行。"""
@@ -297,10 +337,11 @@ class Service:
                              expected_review_token=expected_review_token, assessment=assessment)
 
     def open_session(self, input=None, star='starccm+', release=None, port=None, timeout=180, build=None,
-                     project_dir=None, debug=False, create=False):
+                     project_dir=None, debug=False, create=False, gateway_idle_seconds=None):
         """先检测所选程序版本，优先复用输入算例；create 显式新建空算例，不复制已有文件。
 
         用户给出的 release/Build 作为预期值核对。无法实际检测或预期不符时先拒绝；
+        gateway_idle_seconds 可为本会话覆盖 2612 网关空闲自动释放秒数（须正有限数）。
         所选安装JDK预编译在加载前完成；实际server版本仍由初始只读请求核验。
         """
         from .environment import inspect_installation
@@ -310,6 +351,7 @@ class Service:
             raise ValueError('port must be between 1024 and 65535')
         if not isinstance(star, str) or not star:
             raise ValueError('star must be an executable name or path')
+        idle_seconds = gateway_transport.validate_gateway_idle_seconds(gateway_idle_seconds)
         source = _path(input, 'input') if input is not None else None
         project = _path(project_dir, 'project_dir') if project_dir is not None else None
         if project is not None and not project.is_dir():
@@ -338,8 +380,13 @@ class Service:
         compilation = lifecycle_execution.prepare(detected['executable'], target, min(timeout, 90))
         args = SimpleNamespace(input=source, star=detected['executable'], port=port,
                                timeout=timeout, star_version=target, lifecycle_compilation=compilation,
-                               project_dir=project, debug=debug, create=create)
+                               project_dir=project, debug=debug, create=create,
+                               gateway_idle_seconds=idle_seconds)
         return public_session(session_bridge.connect(args, directory))
+
+    def release_gateway(self, session_id):
+        """立即释放会话的 2612 常驻网关客户端并归还内存，不关闭会话、自有服务或外部 GUI。"""
+        return self._operate(session_id, 'release_gateway')
 
     def session_status(self, session_id):
         """读取会话记录并检查进程身份，不启动 Java 客户端，也不重新核验 server Build。"""
@@ -374,7 +421,7 @@ def contract():
         'capabilities': {
             'session_lifecycle': {
                 'entry_points_available': True,
-                'methods': ['open_session', 'save_session', 'close_session'],
+                'methods': ['open_session', 'save_session', 'close_session', 'release_gateway'],
                 'compatibility': 'requires_selected_installation_compile_and_runtime_identity_check',
                 'runtime_state': 'not_checked',
             },
@@ -382,6 +429,7 @@ def contract():
                 'method': 'execute_macro',
                 'entry_point_available': True,
                 'engines': list(ENGINES),
+                'default_engine_rule': 'python_gateway for pure code steps on local STAR 2612 sessions; java_batch otherwise',
                 'gateway_requirement': 'Local session bound to STAR release 2612; code steps only',
                 'coverage': 'Caller-selected STAR Java macro API via Java or Python',
                 'compatibility': 'per_request_compilation_required',

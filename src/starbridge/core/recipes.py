@@ -1,8 +1,8 @@
 """提供可直接使用的参数化操作方法，不执行检索结果，也不替调用者选择算例对象。
 
-内置方法使用当前安装的官方 Java API；prepare_recipe 只生成 execute_macro 参数。
-资料及编译依据不是实际算例验证。参数契约与工作记忆的 recipe.parameters 同形，
-执行绑定额外拒绝未知约束，避免存储时未解释的条件在执行时被悄悄忽略。
+内置方法同时支持本机 2612 `python_gateway` 与 Java（`java_gateway`/`java_batch`）执行；
+`prepare_recipe` 只生成 `execute_macro` 参数。资料及编译依据不是实际算例验证。
+参数契约与工作记忆的 `recipe.parameters` 同形，执行绑定额外拒绝未知约束。
 """
 
 from copy import deepcopy
@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 import re
 
-from .macros import prepare as prepare_macro
+from .macros import ENGINES, prepare as prepare_macro
 from .json_io import same_value
 
 
@@ -24,17 +24,33 @@ _CONSTRAINTS = {'type', 'description', 'required', 'default', 'enum', 'minimum',
                 'minItems', 'maxItems', 'uniqueItems', 'items', 'properties',
                 'additionalProperties', 'format', 'nullable', 'unit', 'units', 'examples'}
 
-# schema 描述可以存入记忆的最小方法，不把 effect 缺省解释成只读；调用者仍须明确选择方法。
+# schema 描述可以存入记忆的最小方法（Java 或 Python），不把 effect 缺省解释成只读；调用者仍须明确选择方法。
 RECIPE_SCHEMA = {
-    'type': 'object', 'required': ['code', 'imports', 'parameters'],
+    'type': 'object',
+    'required': ['parameters'],
     'properties': {
+        'engine': {'enum': list(ENGINES)},
+        'language': {'enum': ['java', 'Java', 'python', 'Python']},
         'code': {'type': 'string', 'minLength': 1},
+        'steps': {
+            'type': 'array', 'minItems': 1, 'maxItems': 200,
+            'items': {
+                'type': 'object', 'required': ['id', 'effect', 'scope', 'code'],
+                'properties': {
+                    'id': {'type': 'string', 'minLength': 1},
+                    'effect': {'enum': ['read', 'mutate']},
+                    'scope': {'type': 'string', 'minLength': 1},
+                    'code': {'type': 'string', 'minLength': 1},
+                },
+                'additionalProperties': False,
+            },
+        },
         'imports': {'type': 'array', 'items': {'type': 'string', 'minLength': 1}},
         'parameters': {'type': 'object', 'additionalProperties': {
             'type': 'object', 'required': ['type', 'description', 'required'],
             'properties': {'type': {'enum': list(_TYPES)}, 'description': {'type': 'string', 'minLength': 1},
                            'required': {'type': 'boolean'}}, 'additionalProperties': True}},
-        'declarations': {'type': 'string'}, 'language': {'enum': ['java', 'Java']},
+        'declarations': {'type': 'string'},
         'effect': {'enum': ['read', 'mutate']}, 'scope': {'type': 'string', 'minLength': 1},
     },
     'additionalProperties': True,
@@ -42,7 +58,7 @@ RECIPE_SCHEMA = {
 
 
 def _json_copy(value):
-    """只接受明确的 JSON 数据，拒绝隐式转换键、非有限数和 Java 无法表示的整数。"""
+    """只接受明确的 JSON 数据，拒绝隐式转换键、非有限数和超出范围的整数。"""
     def visit(item, depth=0):
         if depth > 32:
             raise ValueError('Recipe data exceeds the maximum nesting depth')
@@ -220,35 +236,108 @@ def validate_parameters(contracts, parameters):
     return result
 
 
+def is_python_recipe(recipe):
+    """判断配方是否声明为 Python（`python_gateway` 或 `language=python`）。"""
+    if not isinstance(recipe, dict):
+        return False
+    if recipe.get('engine') == 'python_gateway':
+        return True
+    language = recipe.get('language')
+    return isinstance(language, str) and language.casefold() == 'python'
+
+
 def validate_recipe(recipe):
-    """验证与工作记忆兼容的单方法源码和参数契约，不执行或自动接受检索候选。
+    """验证与工作记忆兼容的单方法或多步源码（Java 或 Python）和参数契约，不自动执行。
 
     effect 未声明时保留未声明状态，由执行方按 mutate 保守处理或明确选择。
-    其他 JSON 元数据原样保留，但源码只使用 code/imports/declarations，不解释额外字段。
     """
     result = _json_copy(recipe)
     if not isinstance(result, dict):
         raise ValueError('recipe must be a JSON object')
-    _text(result.get('code'), 'recipe.code')
+    declared_engine = result.get('engine')
+    if declared_engine is not None and declared_engine not in ENGINES:
+        raise ValueError(f'recipe.engine must be one of: {", ".join(ENGINES)}')
+    language = result.get('language')
+    if language is not None and (not isinstance(language, str) or language.casefold() not in ('java', 'python')):
+        raise ValueError('recipe.language must be java or python')
+    python = is_python_recipe(result)
+    if python and declared_engine in ('java_batch', 'java_gateway'):
+        raise ValueError('Python recipe cannot specify a Java engine')
+    has_code = 'code' in result
+    has_steps = 'steps' in result
+    if has_code == has_steps:
+        raise ValueError('recipe must provide exactly one of code or steps')
     if not isinstance(result.get('parameters'), dict):
         raise ValueError('recipe.parameters must map names to contracts')
-    # 不用空 bindings 验证必填项，只检查每份契约及其声明的默认值。
     for name, contract in result['parameters'].items():
         if _PARAMETER_NAME.fullmatch(name) is None:
             raise ValueError(f'Invalid recipe parameter name: {name!r}')
         _contract(contract, name)
-    if result.get('language', 'java') not in ('java', 'Java'):
-        raise ValueError('Only Java recipes can be prepared for execute_macro')
-    effect = result.get('effect', 'mutate')
-    scope = result.get('scope', 'Caller-selected memory recipe; review applicability before execution')
-    prepare_macro('recipe-schema', [{'id': 'recipe', 'code': result['code'], 'effect': effect, 'scope': scope}],
-                  imports=result.get('imports'), declarations=result.get('declarations', ''))
-    if not isinstance(result.get('imports'), list):
-        raise ValueError('recipe.imports must be an explicit list')
+    if has_code:
+        _text(result.get('code'), 'recipe.code')
+        effect = result.get('effect', 'mutate')
+        scope = result.get('scope', 'Caller-selected memory recipe; review applicability before execution')
+        steps = [{'id': 'recipe', 'code': result['code'], 'effect': effect, 'scope': scope}]
+    else:
+        steps = result['steps']
+    if python:
+        if result.get('imports') not in (None, []):
+            raise ValueError('Python recipe does not support Java imports')
+        if result.get('declarations', '') != '':
+            raise ValueError('Python recipe does not support Java declarations')
+        prepare_macro('recipe-schema', steps, engine='python_gateway')
+    else:
+        if not isinstance(result.get('imports'), list):
+            raise ValueError('recipe.imports must be an explicit list')
+        target_engine = declared_engine or 'java_batch'
+        prepare_macro('recipe-schema', steps, imports=result.get('imports'),
+                      declarations=result.get('declarations', ''), engine=target_engine)
     return result
 
 
-# 下列辅助方法在宏内运行。各字段独立保留可用性；不知道的状态不写成零或 false。
+def prepare_memory_recipe(recipe, parameters, *, engine=None, recipe_id='memory',
+                          expected_revision=1, gateway_available=False):
+    """按记忆配方与当前会话能力解析有效引擎并校验绑定参数，返回 execute_macro 输入。"""
+    validated = validate_recipe(recipe)
+    declared = validated.get('engine')
+    python = is_python_recipe(validated)
+    if engine is not None and engine not in ENGINES:
+        raise ValueError(f'engine must be one of: {", ".join(ENGINES)}')
+    if python:
+        if engine is not None and engine != 'python_gateway':
+            raise ValueError(f'Memory recipe {recipe_id} is a Python recipe and requires python_gateway')
+        effective_engine = 'python_gateway'
+    else:
+        if engine == 'python_gateway':
+            raise ValueError(f'Memory recipe {recipe_id} is a Java recipe and does not support python_gateway')
+        if declared is not None and engine is not None and engine != declared:
+            raise ValueError(f'Memory recipe {recipe_id} declares engine {declared!r}, not {engine!r}')
+        effective_engine = engine or declared or ('java_gateway' if gateway_available else 'java_batch')
+    bound_parameters = validate_parameters(validated['parameters'], parameters)
+    if 'steps' in validated:
+        steps = [dict(step) for step in validated['steps']]
+    else:
+        steps = [{
+            'id': 'recipe',
+            'code': validated['code'],
+            'effect': validated.get('effect', 'mutate'),
+            'scope': validated.get('scope', 'Explicitly selected memory recipe')
+                     + f' [{recipe_id}, revision {expected_revision}]',
+        }]
+    imports = [] if effective_engine == 'python_gateway' else list(validated.get('imports', []))
+    declarations = '' if effective_engine == 'python_gateway' else validated.get('declarations', '')
+    checked = prepare_macro('recipe-preparation', steps, bound_parameters,
+                            imports=imports, declarations=declarations, engine=effective_engine)
+    return {
+        'engine': effective_engine,
+        'steps': checked['steps'],
+        'imports': checked['imports'],
+        'declarations': checked['declarations'],
+        'parameters': checked['parameters'],
+    }
+
+
+# 下列 Java 辅助方法在 Java 宏内运行。各字段独立保留可用性；不知道的状态不写成零或 false。
 _STATUS_HELPERS = r'''
 /** 读取一个有限 JSON 标量，局部 getter 失败不抹掉其他运行信息。 */
 private Map<String,Object> recipeObserved(java.util.function.Supplier<Object> reader) {
@@ -278,10 +367,7 @@ private Map<String,Object> recipeSolverStatus() {
     result.put("stop_reason", "not_determined");
     return result;
 }
-/** 读取现有自动保存配置，不改变文件集或触发器；未知配置使执行前检查失败。
- * 普通体网格任务已观察到 batch=true、mesh=false 仍在宏凭据写出后保存；不能只检查 mesh。
- * 表面网格也保守纳入 batch 风险，但该分支尚无相同真实观察。这里不是最终磁盘状态快照。
- */
+/** 读取现有自动保存配置，不改变文件集或触发器；未知配置使执行前检查失败。 */
 private Map<String,Object> recipeAutosave(String operation) {
     AutoSave auto = sim.getSimulationIterator().getAutoSave();
     List<Object> sets = new ArrayList<>();
@@ -333,9 +419,7 @@ private Path recipeOutput() {
         throw new IllegalArgumentException("Output already exists: " + path);
     return path;
 }
-/** 仅复制新导出的数据，不复制算例；CREATE_NEW 防止预检查后的并发文件创建被覆盖。
- * 文件内容写入不是事务：磁盘故障可能留下部分新文件，保留它供恢复，绝不删用户目标。
- */
+/** 仅复制新导出的数据，不复制算例；CREATE_NEW 防止预检查后的并发文件创建被覆盖。 */
 private long recipePublish(Path staged, Path output) throws java.io.IOException {
     if (!Files.isRegularFile(staged, LinkOption.NOFOLLOW_LINKS))
         throw new java.io.IOException("STAR export returned without a regular output file");
@@ -356,6 +440,60 @@ private void recipeCleanup(Path staged, Path directory, Map<String,Object> resul
     }
 }
 '''
+
+# 下列 Python 辅助片段用于 2612 python_gateway 配方，保持与 Java 版本相同的状态结构、自动保存与 CREATE_NEW 保护。
+_PY_STATUS_HELPERS = r'''
+import math as _math
+
+def _observed(reader):
+    try:
+        value = reader()
+        if isinstance(value, float) and not _math.isfinite(value):
+            return {'status': 'unavailable', 'reason': 'non_finite_value'}
+        return {'status': 'ok', 'value': value}
+    except Exception as error:
+        return {'status': 'error', 'error': type(error).__name__, 'message': str(error)}
+
+def _solver_status():
+    iterator = sim.getSimulationIterator()
+    data = {
+        'current_iteration': _observed(lambda: int(iterator.getCurrentIteration())),
+        'current_time_level': _observed(lambda: int(iterator.getCurrentTimeLevel())),
+        'is_iterating': _observed(lambda: bool(iterator.isIterating())),
+        'is_busy': _observed(lambda: bool(iterator.isBusy())),
+        'has_runnable_solver': _observed(lambda: iterator.getRunnableSolver() is not None),
+    }
+    complete = all(item.get('status') == 'ok' for item in data.values())
+    data['read_status'] = 'complete' if complete else 'partial'
+    data['convergence'] = 'not_assessed'
+    data['stop_reason'] = 'not_determined'
+    return data
+
+def _autosave(operation):
+    auto = sim.getSimulationIterator().getAutoSave()
+    sets = []
+    scheduled = False
+    for file_set in auto.getAutoSaveFileSetManager().getObjects():
+        enabled = bool(file_set.getStarUpdate().getEnabled())
+        scheduled = scheduled or enabled
+        sets.append({'name': str(file_set.getPresentationName()), 'enabled': enabled})
+    batch = bool(auto.getAutoSaveBatch())
+    mesh = bool(auto.getAutoSaveMesh())
+    checkpoint = bool(auto.getCheckpoint())
+    applicable = (scheduled or batch or checkpoint) if operation == 'solver' else (batch or (operation == 'volume' and mesh))
+    return {
+        'file_sets': sets, 'scheduled_enabled': scheduled, 'batch_enabled': batch,
+        'after_volume_mesh_enabled': mesh, 'after_next_step_enabled': checkpoint,
+        'may_save_during_operation': applicable, 'operation': operation,
+        'save_boundary': 'operation_and_gateway_session',
+        'batch_save_may_follow_macro_receipt': batch,
+        'explicit_save_called': False, 'configuration_changed': False,
+    }
+
+def _check_autosave(autosave):
+    if autosave.get('may_save_during_operation') and not parameters.get('allow_existing_autosave'):
+        raise ValueError('Existing automatic saving may run; explicitly set allow_existing_autosave=true to preserve and allow those settings')
+'''.strip()
 
 
 def _parameter(kind, description, *, required=False, **constraints):
@@ -395,6 +533,7 @@ def _gui_presentation_recipe():
     return {
         'title': '查询对象对应的 GUI 位置',
         'description': '在一次连接中从当前 Simulation 根节点出发，按 child_path 查询官方树路径、可选属性栏标签及首层菜单动作；不打开窗口或执行动作。逐目标及逐区段报告缺失、错误和预算耗尽。',
+        'supported_engines': ['java_gateway', 'java_batch'],
         'parameters': {
             'targets': _parameter('array', '当前目标列表，每项用 child_path 按 java_class 和/或当前显示名称从 Simulation 根节点逐层选择（省略或空数组检查根节点）；property_name 按官方属性名筛选属性栏。',
                                   required=True, minItems=1, maxItems=32, items=target),
@@ -410,6 +549,7 @@ result.put("presentation", GuiPresentation.inspect(sim, (List<?>)parameters.get(
 ''')],
         'applicability': [
             '在当前已加载 Simulation 的标准树节点模型上查询，不创建 CFD 对象或加载副本。',
+            '依赖 Java 子类化 SimulationProcessObject 挂载根节点，因此仅支持 java_gateway（2612 默认）与 java_batch，不支持 python_gateway。',
             '标准树节点模型与另一客户端当前可见布局、自定义树、选中项不同；读取 source、tree_scope 和 remote_gui_observed。',
             '只把实际祖先到达根节点的路径标为 resolved；每层 child_path 选择器必须唯一匹配直接子项。',
             '业务值仍须显式宏读取。read_status=partial 时检查逐目标和逐区段状态，不能把宏 completed 当成全部位置已取得。',
@@ -438,14 +578,35 @@ shared.put("autosave", autosave);
 result.put("solver", recipeSolverStatus());
 result.put("autosave", autosave);
 ''')
+    py_solver_preflight = _step('preflight', 'read', '当前求解器、运行状态及现有自动保存配置，不启动计算', _PY_STATUS_HELPERS + r'''
+
+iterator = sim.getSimulationIterator()
+if iterator.isBusy():
+    raise RuntimeError('Simulation is already busy')
+if iterator.getRunnableSolver() is None:
+    raise RuntimeError('No runnable solver is available')
+autosave = _autosave('solver')
+_check_autosave(autosave)
+shared['iterator'] = iterator
+shared['autosave'] = autosave
+result['solver'] = _solver_status()
+result['autosave'] = autosave
+''')
     recipes = {
         'solver.status': {
             'title': '读取求解运行状态', 'description': '集中读取迭代编号、时间步编号、busy 和 iterating；局部不可用明确标出。',
+            'supported_engines': ['python_gateway', 'java_gateway', 'java_batch'],
             'parameters': {}, 'imports': [], 'declarations': _STATUS_HELPERS,
             'steps': [_step('status', 'read', '当前 SimulationIterator 的运行标志与计数，不读取完整求解历史', r'''
 result.put("solver", recipeSolverStatus());
 result.put("autosave", recipeObserved(() -> recipeAutosave("solver")));
 result.put("operation_returned", true);
+''')],
+            'python_steps': [_step('status', 'read', '当前 SimulationIterator 的运行标志与计数，不读取完整求解历史', _PY_STATUS_HELPERS + r'''
+
+result['solver'] = _solver_status()
+result['autosave'] = _observed(lambda: _autosave('solver'))
+result['operation_returned'] = True
 ''')],
             'applicability': ['已加载的 Simulation；读取时仍可能变化，不是跨 getter 的原子快照。'],
             'evidence': _evidence('star/common/SimulationIterator.html#getCurrentIteration()',
@@ -453,6 +614,7 @@ result.put("operation_returned", true);
         },
         'solver.step': {
             'title': '执行指定数量的求解步', 'description': '使用 step(n,true) 等待返回；n 在稳态为迭代、瞬态为时间步，可能被用户中断。',
+            'supported_engines': ['python_gateway', 'java_gateway', 'java_batch'],
             'parameters': {'iterations': _parameter('integer', '请求执行的步骤数：稳态迭代或瞬态时间步，不等于实际完成的迭代增量。',
                                                    required=True, minimum=1, maximum=2147483647),
                            'allow_existing_autosave': allow},
@@ -468,6 +630,18 @@ result.put("solver", recipeSolverStatus());
 result.put("autosave", shared.get("autosave"));
 result.put("requested_steps_completed", "not_inferred_from_return");
 ''')],
+            'python_steps': [py_solver_preflight, _step(
+                'step', 'mutate', '按当前已配置模型求解指定步数；不显式保存，不改变停止准则或自动保存', _PY_STATUS_HELPERS + r'''
+
+requested = int(parameters['iterations'])
+shared['iterator'].step(requested, True)
+result['operation_returned'] = True
+result['requested_steps'] = requested
+result['step_unit'] = 'iteration_or_time_step_as_configured'
+result['solver'] = _solver_status()
+result['autosave'] = shared['autosave']
+result['requested_steps_completed'] = 'not_inferred_from_return'
+''')],
             'applicability': ['当前算例已有可运行求解器、网格与所需设置。',
                               'step 不等同 run 的停止准则语义；等待返回仍可能是用户中断，检查实际前后计数。'],
             'evidence': _evidence('star/common/SimulationIterator.html#step(int,boolean)',
@@ -477,6 +651,7 @@ result.put("requested_steps_completed", "not_inferred_from_return");
         },
         'solver.run': {
             'title': '按当前停止准则求解', 'description': '使用 run(true) 等待停止准则或用户中断；不调整停止准则，也不推断收敛。',
+            'supported_engines': ['python_gateway', 'java_gateway', 'java_batch'],
             'parameters': {'allow_existing_autosave': allow}, 'imports': [], 'declarations': _STATUS_HELPERS,
             'steps': [solver_preflight, _step('run', 'mutate', '沿用当前启用的停止准则运行，不改变算例设置或显式保存', r'''
 ((SimulationIterator)shared.get("iterator")).run(true);
@@ -484,6 +659,14 @@ result.put("operation_returned", true);
 result.put("solver", recipeSolverStatus());
 result.put("autosave", shared.get("autosave"));
 result.put("stopping_criteria_satisfied", "not_inferred_from_return");
+''')],
+            'python_steps': [py_solver_preflight, _step('run', 'mutate', '沿用当前启用的停止准则运行，不改变算例设置或显式保存', _PY_STATUS_HELPERS + r'''
+
+shared['iterator'].run(True)
+result['operation_returned'] = True
+result['solver'] = _solver_status()
+result['autosave'] = shared['autosave']
+result['stopping_criteria_satisfied'] = 'not_inferred_from_return'
 ''')],
             'applicability': ['当前算例已有可运行求解器及明确停止条件；运行时长由算例决定。'],
             'evidence': _evidence('star/common/SimulationIterator.html#run(boolean)',
@@ -493,6 +676,7 @@ result.put("stopping_criteria_satisfied", "not_inferred_from_return");
         },
         'mesh.generate': {
             'title': '运行现有网格流水线', 'description': '生成当前已配置的表面或体网格；读取 API 状态，不宣称网格质量通过。',
+            'supported_engines': ['python_gateway', 'java_gateway', 'java_batch'],
             'parameters': {'kind': _parameter('string', 'surface 为表面网格，volume 为体网格。', default='volume', enum=['surface', 'volume']),
                            'allow_existing_autosave': allow},
             'imports': ['star.meshing.MeshPipelineController'], 'declarations': _STATUS_HELPERS,
@@ -517,6 +701,32 @@ result.put("is_generating_mesh", recipeObserved(() -> controller.isGeneratingMes
 result.put("did_generate", recipeObserved(() -> kind.equals("surface") ? controller.didGenerateSurfaceMesh() : controller.didGenerateVolumeMesh()));
 result.put("autosave", shared.get("autosave"));
 result.put("mesh_quality", "not_assessed");
+''')],
+            'python_steps': [_step('preflight', 'read', '当前网格控制器状态与现有自动保存，不生成或清除网格', _PY_STATUS_HELPERS + r'''
+
+controller = sim.get(macro.getJavaClass('star.meshing.MeshPipelineController'))
+if controller.isGeneratingMesh() or sim.getSimulationIterator().isBusy():
+    raise RuntimeError('Simulation is already generating mesh or solving')
+autosave = _autosave(parameters['kind'])
+_check_autosave(autosave)
+shared['controller'] = controller
+shared['autosave'] = autosave
+result['autosave'] = autosave
+result['is_generating_mesh'] = False
+'''), _step('generate', 'mutate', '运行现有网格流水线；不额外调用清理或保存，重建网格可能使已有解失效', _PY_STATUS_HELPERS + r'''
+
+controller = shared['controller']
+kind = parameters['kind']
+if kind == 'surface':
+    controller.generateSurfaceMesh()
+else:
+    controller.generateVolumeMesh()
+result['operation_returned'] = True
+result['kind'] = kind
+result['is_generating_mesh'] = _observed(lambda: bool(controller.isGeneratingMesh()))
+result['did_generate'] = _observed(lambda: bool(controller.didGenerateSurfaceMesh() if kind == 'surface' else controller.didGenerateVolumeMesh()))
+result['autosave'] = shared['autosave']
+result['mesh_quality'] = 'not_assessed'
 ''')],
             'applicability': ['已有可执行网格流水线及所需几何；该方法不负责建立网格配置。',
                               'didGenerate 与 isGeneratingMesh 是 API 原始状态，不是质量验证或通用异步终态保证。',
@@ -549,15 +759,17 @@ result.put("mesh_quality", "not_assessed");
         },
     }
     # 三类导出共用精确现有对象定位及最终 CREATE_NEW；STAR 内建导出仅写独占临时目录。
-    for kind, java_type, manager in [('plot', 'StarPlot', 'getPlotManager'),
-                                      ('table', 'Table', 'getTableManager'),
-                                      ('report', 'star.base.report.Report', 'getReportManager')]:
+    for kind, java_type, fqcn, manager in [
+        ('plot', 'StarPlot', 'star.common.StarPlot', 'getPlotManager'),
+        ('table', 'Table', 'star.common.Table', 'getTableManager'),
+        ('report', 'star.base.report.Report', 'star.base.report.Report', 'getReportManager'),
+    ]:
         params = {'name': name, 'output': output}
         if kind != 'report':
             params['delimiter'] = delimiter
         if kind == 'table':
             params['extract'] = _parameter('boolean', 'true 先调用 extract 更新提取数据；false 导出现有提取数据，不宣称最新。', default=False)
-        # 下面只组合固定内部 API 名称，不把任何用户参数拼进 Java 源码。
+        # 下面只组合固定内部 API 名称，不把任何用户参数拼进源码。
         preflight = f'''{java_type} object = recipeNamed(sim.{manager}().getObjects(), (String)parameters.get("name"), {java_type}.class);
 Path output = recipeOutput();
 shared.put("object", object);
@@ -565,6 +777,31 @@ shared.put("output", output);
 result.put("name", object.getPresentationName());
 result.put("java_class", object.getClass().getName());
 result.put("output", output.toString());'''
+        py_preflight = f'''from pathlib import Path as _Path
+
+target_name = parameters['name']
+match = None
+for candidate in sim.{manager}().getObjects():
+    if str(candidate.getPresentationName()) != target_name:
+        continue
+    if match is not None:
+        raise ValueError('Ambiguous object name: ' + target_name)
+    match = candidate
+if match is None:
+    raise ValueError('Object not found: ' + target_name)
+expected_cls = macro.getJavaClass({fqcn!r})
+if not expected_cls.isInstance(match):
+    raise ValueError('Unsupported export target type: ' + str(match.getClass().getName()))
+output = _Path(parameters['output'])
+if not output.is_absolute() or not output.parent.is_dir():
+    raise ValueError('Output must be absolute and have an existing parent directory')
+if output.exists() or output.is_symlink():
+    raise ValueError('Output already exists: ' + str(output))
+shared['object'] = match
+shared['output'] = output
+result['name'] = str(match.getPresentationName())
+result['java_class'] = str(match.getClass().getName())
+result['output'] = str(output)'''
         if kind == 'report':
             export_code = r'''
 star.base.report.Report report = (star.base.report.Report)shared.get("object");
@@ -581,9 +818,31 @@ result.put("bytes", Files.size(output));
 result.put("format", "STAR_report_text");
 result.put("report_values_validity", "not_assessed; inspect report text for diagnostics");
 '''
+            py_export_code = r'''
+import os as _os
+
+report = shared['object']
+output = shared['output']
+sw = jvm.java.io.StringWriter()
+pw = jvm.java.io.PrintWriter(sw)
+report.printReport(pw)
+pw.flush()
+if pw.checkError():
+    raise IOError('Report output write failed')
+payload = str(sw.toString()).encode('utf-8')
+fd = _os.open(str(output), _os.O_WRONLY | _os.O_CREAT | _os.O_EXCL, 0o666)
+with _os.fdopen(fd, 'wb') as stream:
+    stream.write(payload)
+result['operation_returned'] = True
+result['output'] = str(output)
+result['bytes'] = len(payload)
+result['format'] = 'STAR_report_text'
+result['report_values_validity'] = 'not_assessed; inspect report text for diagnostics'
+'''
             sources = ['star/base/report/Report.html#printReport(java.io.PrintWriter)']
         else:
             extract = 'if (Boolean.TRUE.equals(parameters.get("extract"))) object.extract();' if kind == 'table' else ''
+            py_extract = "if parameters.get('extract'):\n        obj.extract()\n    " if kind == 'table' else ''
             export_code = f'''{java_type} object = ({java_type})shared.get("object");
 Path output = (Path)shared.get("output");
 Path temporary = Files.createTempDirectory(output.getParent(), ".starbridge-export-");
@@ -599,15 +858,50 @@ try {{
     result.put("extract_requested", Boolean.TRUE.equals(parameters.get("extract")));
     result.put("data_validity", "not_assessed");
 }} finally {{ recipeCleanup(staged, temporary, result); }}'''
+            py_export_code = f'''import os as _os
+import shutil as _shutil
+import tempfile as _tempfile
+from pathlib import Path as _Path
+
+obj = shared['object']
+output = shared['output']
+tmp_dir = _Path(_tempfile.mkdtemp(prefix='.starbridge-export-', dir=str(output.parent)))
+staged = tmp_dir / 'data.csv'
+try:
+    {py_extract}obj.export(str(staged), parameters['delimiter'])
+    if not staged.is_file() or staged.is_symlink():
+        raise IOError('STAR export returned without a regular output file')
+    fd = _os.open(str(output), _os.O_WRONLY | _os.O_CREAT | _os.O_EXCL, 0o666)
+    with staged.open('rb') as src, _os.fdopen(fd, 'wb') as dst:
+        _shutil.copyfileobj(src, dst)
+    result['operation_returned'] = True
+    result['output'] = str(output)
+    result['bytes'] = output.stat().st_size
+    result['delimiter'] = parameters['delimiter']
+    result['extract_requested'] = bool(parameters.get('extract'))
+    result['data_validity'] = 'not_assessed'
+finally:
+    try:
+        if staged.exists() or staged.is_symlink():
+            staged.unlink()
+        tmp_dir.rmdir()
+        result['temporary_cleanup'] = 'completed'
+    except OSError as error:
+        result['temporary_cleanup'] = 'incomplete'
+        result['temporary_directory'] = str(tmp_dir)
+        result['temporary_cleanup_error'] = str(error)'''
             sources = [f'star/common/{java_type}.html#export(java.lang.String,java.lang.String)']
             if kind == 'table':
                 sources.append('star/common/Table.html#extract()')
         recipes[kind + '.export'] = {
             'title': {'plot': '导出图表数据', 'table': '导出表数据', 'report': '导出报告文本'}[kind],
             'description': '导出当前明确选择的已有对象到新文件，不运行求解、不保存算例，不覆盖已有文件。',
+            'supported_engines': ['python_gateway', 'java_gateway', 'java_batch'],
             'parameters': params, 'imports': [], 'declarations': _EXPORT_HELPERS,
             'steps': [_step('preflight', 'read', '按精确显示名称定位已有对象并核对输出路径，不写文件', preflight),
                       _step('export', 'mutate', '仅导出所选对象到新文件；表提取是否更新由 extract 参数决定', export_code)],
+            'python_steps': [_step('preflight', 'read', '按精确显示名称定位已有对象并核对输出路径，不写文件', py_preflight),
+                             _step('export', 'mutate', '仅导出所选对象到新文件；表提取是否更新由 extract 参数决定', py_export_code)],
             'applicability': ['对象须位于对应管理器，名称唯一；不通过缺失名称自动创建对象。',
                               'CREATE_NEW 防覆盖，但数据写入不是事务；异常可能留下部分新文件，应检查后再决定后续。',
                               '已有 GUI 并发改动不被 Bridge 会话锁隔离。'],
@@ -636,7 +930,6 @@ def list_recipes(recipe_id=None, include_source=False):
         raise ValueError(f'Unknown built-in recipe: {recipe_id!r}')
     if include_source and recipe_id is None:
         raise ValueError('include_source requires an explicit recipe_id')
-    # 列表视图由全量详情改为索引，单独提升响应版本；方法定义/参数/执行指纹仍沿用版本1。
     result = {'schema_version': 2,
               'view': 'detail' if recipe_id is not None else 'index',
               'evidence_notice': 'Review applicability and evidence; a listed method is not proof of current task coverage or physical validity'}
@@ -644,37 +937,67 @@ def list_recipes(recipe_id=None, include_source=False):
         result['recipes'] = [{
             'recipe_id': recipe['recipe_id'], 'title': recipe['title'], 'description': recipe['description'],
             'effects': sorted({step['effect'] for step in recipe['steps']}),
+            'engines': list(recipe['supported_engines']),
             'detail': {'method': 'list_recipes', 'arguments': {'recipe_id': recipe['recipe_id']}},
         } for recipe in methods.values()]
-        result['reuse'] = 'Select one method for parameters and evidence; add include_source=true for unchanged steps/imports/declarations. Methods are optional starting points, not a capability whitelist.'
+        result['reuse'] = 'Select one method for parameters and evidence; add include_source=true for unchanged steps/imports/declarations (and python_steps when supported). Methods are optional starting points, not a capability whitelist.'
     else:
         recipe = methods[recipe_id]
         result['memory_recipe_schema'] = deepcopy(RECIPE_SCHEMA)
         result['recipes'] = [{key: deepcopy(value) for key, value in recipe.items()
-                              if key not in ('steps', 'imports', 'declarations')}]
+                              if key not in ('steps', 'python_steps', 'imports', 'declarations')}]
         if include_source:
-            result['source'] = {key: deepcopy(recipe[key]) for key in ('steps', 'imports', 'declarations')}
+            source = {key: deepcopy(recipe[key]) for key in ('steps', 'imports', 'declarations')}
+            if 'python_steps' in recipe:
+                source['python_steps'] = deepcopy(recipe['python_steps'])
+            result['source'] = source
             result['source_usage'] = ('Pass reviewed source fields to execute_macro with current parameters and a new request_id. '
                 'parameters in recipes[] are contracts, not bindings. When combining methods, resolve helper/step-name conflicts and shared state; do not concatenate blindly. '
                 'Use execute_recipe for unchanged parameter validation.')
     return result
 
 
-def prepare_recipe(recipe_id, parameters):
-    """将明确选中的内置方法绑定为 execute_macro 参数，并保留依据及完成判据元数据。
-
-    调用方只把 steps/imports/declarations/parameters 交给 execute_macro，再自行提供当前
-    session_id、稳定 request_id、intent 和 timeout；不能把元数据误当宏参数。此函数既不
-    执行 Java，也不自动保存、复制或关闭算例。参数校验不证明当前对象或物理设置有效。
-    """
-    if not isinstance(recipe_id, str) or recipe_id not in _builtins():
+def resolve_builtin_engine(recipe_id, engine=None, *, gateway_available=False):
+    """按配方支持列表和当前会话 2612 网关能力确定内置配方的有效执行引擎。"""
+    methods = _builtins()
+    if not isinstance(recipe_id, str) or recipe_id not in methods:
         raise ValueError(f'Unknown built-in recipe: {recipe_id!r}')
-    recipe = _builtins()[recipe_id]
+    supported = methods[recipe_id]['supported_engines']
+    if engine is not None:
+        if engine not in ENGINES:
+            raise ValueError(f'engine must be one of: {", ".join(ENGINES)}')
+        if engine not in supported:
+            raise ValueError(f'Recipe {recipe_id} does not support {engine}; supported engines: {", ".join(supported)}')
+        return engine
+    if gateway_available:
+        if 'python_gateway' in supported:
+            return 'python_gateway'
+        if 'java_gateway' in supported:
+            return 'java_gateway'
+    return 'java_batch'
+
+
+def prepare_recipe(recipe_id, parameters, engine='java_batch'):
+    """将明确选中的内置方法按目标引擎绑定为 execute_macro 参数，并保留依据及完成判据元数据。"""
+    methods = _builtins()
+    if not isinstance(recipe_id, str) or recipe_id not in methods:
+        raise ValueError(f'Unknown built-in recipe: {recipe_id!r}')
+    recipe = methods[recipe_id]
+    resolved_engine = resolve_builtin_engine(recipe_id, engine)
     contracts = recipe['parameters']
-    recipe['parameters'] = validate_parameters(contracts, parameters)
-    # 共用宏准备器核对步骤、导入和数据边界，不使用它生成的请求标识或执行凭据。
-    checked = prepare_macro('recipe-preparation', recipe['steps'], recipe['parameters'],
-                            recipe['imports'], recipe['declarations'])
-    for key in ('steps', 'imports', 'declarations', 'parameters'):
-        recipe[key] = checked[key]
+    bound_parameters = validate_parameters(contracts, parameters)
+    if resolved_engine == 'python_gateway':
+        steps = recipe['python_steps']
+        imports, declarations = [], ''
+    else:
+        steps = recipe['steps']
+        imports, declarations = recipe['imports'], recipe['declarations']
+    checked = prepare_macro('recipe-preparation', steps, bound_parameters,
+                            imports=imports, declarations=declarations, engine=resolved_engine)
+    recipe['engine'] = resolved_engine
+    recipe['steps'] = checked['steps']
+    recipe['imports'] = checked['imports']
+    recipe['declarations'] = checked['declarations']
+    recipe['parameters'] = checked['parameters']
+    recipe.pop('python_steps', None)
     return recipe

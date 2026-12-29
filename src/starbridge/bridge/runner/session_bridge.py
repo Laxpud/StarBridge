@@ -597,6 +597,8 @@ def compact_request(state, run, action):
 
 def start(args, directory):
     """优先核对已有服务器，只有无匹配会话时才直接加载原算例启动服务。"""
+    from .gateway_transport import validate_gateway_idle_seconds
+    idle_override = validate_gateway_idle_seconds(getattr(args, 'gateway_idle_seconds', None))
     source = args.input.resolve(strict=True) if args.input is not None else None
     if source is not None and not source.is_file():
         raise ValueError('Input must be a file')
@@ -616,6 +618,8 @@ def start(args, directory):
                  'session_token': uuid.uuid4().hex, 'star_version': dict(args.star_version),
                  'version_source': 'selected_launcher',
                  'lifecycle_compilation': args.lifecycle_compilation}
+        if idle_override is not None:
+            state['gateway_idle_seconds'] = idle_override
         matches = probe_candidates(args, directory, state, source)
         if len(matches) > 1:
             state['state'] = 'failed'
@@ -663,6 +667,8 @@ def start(args, directory):
                                             lifecycle_compilation=state['lifecycle_compilation'],
                                             current_file=state['current_file'], modified=state['modified'],
                                             connection_discovery=state['connection_discovery'])
+                            if idle_override is not None:
+                                existing['gateway_idle_seconds'] = idle_override
                             write_json(record, existing)
                         # 只保留诊断指向，不登记第二份端点绑定；后续探测不会为历史诊断重复加锁。
                         write_json(directory / 'session.json', {
@@ -731,6 +737,37 @@ def start(args, directory):
     return state
 
 
+def _release_gateway_locked(directory, state):
+    """在已持有会话锁的情况下立即退役常驻网关，不关闭 STAR 服务或断开外部窗口。"""
+    from . import gateway_transport
+    started = time.monotonic()
+    was_running = gateway_transport.worker_alive(state)
+    if state.get('gateway_worker') is not None:
+        gateway_transport.retire(directory, state)
+    elapsed_ms = round((time.monotonic() - started) * 1000.0, 3)
+    return {
+        'session_id': state.get('session_id', directory.name),
+        'released': True,
+        'was_running': was_running,
+        'elapsed_ms': elapsed_ms,
+        'gateway_active': gateway_transport.worker_alive(state),
+        'session_state': public_session(dict(state, server_alive=alive(state))),
+    }
+
+
+def release_session_gateway(session_id):
+    """显式立即释放指定会话的常驻 2612 网关，保持会话记录与 STAR 服务/GUI 绑定不变。"""
+    directory = session_directory(session_id)
+    with locked(directory):
+        state = json.loads((directory / 'session.json').read_text())
+        refresh_request(directory, state)
+        if state['state'] in ('stopped', 'disconnected', 'failed'):
+            raise ValueError('Session is closed; open a new connection')
+        if state.get('active_request'):
+            raise OperationBusy('Request is still running; query session_status')
+        return _release_gateway_locked(directory, state)
+
+
 def operate(args, directory):
     """对已有连接执行命令；断开外部会话会释放自建网关，但不结束原 GUI 或服务。"""
     if args.action == 'status':
@@ -747,6 +784,10 @@ def operate(args, directory):
         refresh_request(directory, state)
         if state['state'] in ('stopped', 'disconnected', 'failed'):
             raise ValueError('Session is closed; open a new connection')
+        if args.action == 'release_gateway':
+            if state.get('active_request'):
+                raise OperationBusy('Request is still running; query session_status')
+            return _release_gateway_locked(directory, state)
         if args.action == 'stop' and state.get('gateway_worker'):
             from . import gateway_transport
             gateway_transport.retire(directory, state)
@@ -827,10 +868,13 @@ def operate(args, directory):
                 # 步骤失败与未开始项都返回调用者，不用异常封套丢掉已完成的部分。
                 # 凭据不参加成功请求压缩，查询同一 request_id 永远不会触发重复执行。
                 from starbridge.core.macros import execution_result
-                return dict(execution_result(directory, args.macro_request['request_id']),
-                            session_id=state['session_id'], replayed=False,
-                            client_returncode=data.get('client_returncode'), compilation=data.get('compilation'),
-                            transport_interrupted=data.get('transport_interrupted', False))
+                payload = dict(execution_result(directory, args.macro_request['request_id']),
+                               session_id=state['session_id'], replayed=False,
+                               client_returncode=data.get('client_returncode'), compilation=data.get('compilation'),
+                               transport_interrupted=data.get('transport_interrupted', False))
+                if getattr(args, 'release_gateway', False):
+                    payload['gateway_release'] = _release_gateway_locked(directory, state)
+                return payload
             if data['status'] == 'rejected':
                 raise ModificationRejected(f'{data["error"]}; see {run / "result.json"}')
             if data['status'] == 'uncertain':

@@ -44,34 +44,40 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 
 ## 可直接使用的参数化方法
 
-`list_recipes()` 不连接 STAR，默认返回版本2的短索引；`list_recipes(recipe_id=...)` 再读取选中方法的参数、资料依据和完成边界。增加 `include_source=true` 可取得原始 `source.steps/imports/declarations`，直接用于审阅或组合，不需要从旧输出反推代码。方法定义仍为版本1；参数契约不是本次绑定值，组合前须处理helper、步骤名和shared冲突。未改动的方法仍优先 `execute_recipe(session_id, request_id, recipe_id, parameters)`，沿用原参数校验、对象绑定和宏凭据。这个方法库是可选起点，不是宏能力清单；已有完整宏也可直接按下述来源步骤复用。
+`list_recipes()` 不连接 STAR，默认返回版本 2 的短索引（含各方法支持的 `engines`）；`list_recipes(recipe_id=...)` 再读取选中方法的参数、资料依据和完成边界。增加 `include_source=true` 可取得原始 `source`（含 Java `steps/imports/declarations` 及支持 Python 网关的 `python_steps`），直接用于审阅或组合，不需要从旧输出反推代码。未改动的方法优先通过 `execute_recipe(session_id, request_id, recipe_id, parameters, engine=..., release_gateway=...)` 执行，沿用原参数校验和宏凭据。在已绑定本机 2612 会话上省略 `engine` 时，支持 Python 网关的 7 个内置方法默认走 `python_gateway`；仅支持 Java 的 `objects.gui_locations` 默认走 `java_gateway`。这个方法库是可选起点，不是宏能力清单；已有完整宏也可直接按下述来源步骤复用。
 
-| 方法 | 主要参数与边界 |
+| 方法 | 支持引擎与主要参数边界 |
 | --- | --- |
-| `mesh.generate` | `kind=surface\|volume`；运行已有配置，不建立几何或证明网格质量。 |
-| `solver.step` | `iterations` 为正整数；稳态对应迭代、瞬态对应时间步，返回实际前后计数。 |
-| `solver.run` | 沿用当前停止准则，不擅自更改准则或宣称收敛。 |
-| `solver.status` | 逐字段报告迭代、时间层和运行标志；局部失败不是零或 false。 |
-| `plot.export` | 当前图表的精确 `name`、新绝对 `output`，可指定 `delimiter`。 |
-| `table.export` | 当前表的 `name`、新 `output`；仅明确 `extract=true` 才先更新提取。 |
-| `report.export` | 当前报告的 `name`、新 `output`；导出 STAR 报告文本，诊断内容仍须检查。 |
-| `objects.gui_locations` | 批量传入 `targets`（从当前 `Simulation` 根节点 `SimulationProcessNode` 按可选 `child_path: [{"java_class"?, "name"?}]` 定位，空路径检查根节点本身，可选 `property_name`）；读取标准树路径、属性栏及首层菜单，不读取另一 GUI 窗口布局。 |
+| `mesh.generate` | `python_gateway/java_gateway/java_batch`；`kind=surface\|volume`；运行已有配置，不建立几何或证明网格质量。 |
+| `solver.step` | `python_gateway/java_gateway/java_batch`；`iterations` 为正整数；稳态对应迭代、瞬态对应时间步，返回实际前后计数。 |
+| `solver.run` | `python_gateway/java_gateway/java_batch`；沿用当前停止准则，不擅自更改准则或宣称收敛。 |
+| `solver.status` | `python_gateway/java_gateway/java_batch`；逐字段报告迭代、时间层和运行标志；局部失败不是零或 false。 |
+| `plot.export` | `python_gateway/java_gateway/java_batch`；当前图表的精确 `name`、新绝对 `output`，可指定 `delimiter`。 |
+| `table.export` | `python_gateway/java_gateway/java_batch`；当前表的 `name`、新 `output`；仅明确 `extract=true` 才先更新提取。 |
+| `report.export` | `python_gateway/java_gateway/java_batch`；当前报告的 `name`、新 `output`；导出 STAR 报告文本，诊断内容仍须检查。 |
+| `objects.gui_locations` | `java_gateway/java_batch`（2612 默认 `java_gateway`，显式传 `python_gateway` 拒绝）；批量传入 `targets`（从当前 `Simulation` 根节点 `SimulationProcessNode` 按可选 `child_path: [{"java_class"?, "name"?}]` 定位，空路径检查根节点本身，可选 `property_name`）；读取标准树路径、属性栏及首层菜单，不读取另一 GUI 窗口布局。 |
 
-网格和计算先检查已有自动保存。默认 `allow_existing_autosave=false`：若可能触发已有设置，预检查拒绝，计算步骤保持未开始；任务允许时可传 true，保留原设置并报告，而不是擅自关闭用户配置。方法不显式调用保存，但 STAR 本身的自动保存不能被忽略。
+网格和计算先检查已有自动保存（Python 与 Java 配方共用同一约束）。默认 `allow_existing_autosave=false`：若可能触发已有设置，预检查拒绝，计算步骤保持未开始；任务允许时可传 true，保留原设置并报告，而不是擅自关闭用户配置。方法不显式调用保存，但 STAR 本身的自动保存不能被忽略。
 
-内置导出使用最终 `CREATE_NEW`，不会覆盖已有目标。图表／表只暂存新导出的数据，不复制算例。内容写入不是事务，磁盘故障可能留下部分新文件。方法源码和参数未变化时，同一 `request_id` 返回旧凭据；已生成的目标文件不妨碍重放。
+内置导出在 Python 与 Java 路径均使用最终原子 `CREATE_NEW`（Python 使用 `O_CREAT | O_EXCL`），不会覆盖已有目标。图表／表只暂存新导出的数据，不复制算例。内容写入不是事务，磁盘故障可能留下部分新文件。方法源码、有效引擎和参数未变化时，同一 `request_id` 返回旧凭据；已生成的目标文件不妨碍重放。
 
-工作记忆的方法可在审阅后用 `recipe_id="memory:<memory_id>"` 执行，必须提供 `expected_revision` 和与 `get_memory` 相同的 `project_dir` 范围。未知参数／约束拒绝；未声明影响时按 `mutate` 保守处理。旧记忆中仍声明 `type="object_reference"` 的历史配方可继续通过 `get_memory` 读取审阅，但 `execute_recipe` 会明确拒绝执行（旧结构化 `object_id` 绑定已在 Phase 0 移除）。记忆更新或方法库改变后，查询旧任务使用 `get_execution`，不要改写旧请求。任意记忆 Java 不受内置导出的新文件保护。
+工作记忆的方法可在审阅后用 `recipe_id="memory:<memory_id>"` 执行，必须提供 `expected_revision` 和与 `get_memory` 相同的 `project_dir` 范围。记忆配方现已同时支持 Python（声明 `engine="python_gateway"` 或 `language="python"`，支持单步 `code` 或多步 `steps`，无需 `imports`/`declarations`）与既有 Java 配方；Python 配方固定走 `python_gateway`（显式传 Java 引擎会拒绝），未固定引擎的 Java 配方在 2612 上默认走 `java_gateway`、其他版本走 `java_batch`。未知参数／约束拒绝；未声明影响时按 `mutate` 保守处理。旧记忆中仍声明 `type="object_reference"` 的历史配方可继续通过 `get_memory` 读取审阅，但 `execute_recipe` 会明确拒绝执行（旧结构化 `object_id` 绑定已在 Phase 0 移除）。记忆更新或方法库改变后，查询旧任务使用 `get_execution`，不要改写旧请求。任意记忆代码不受内置导出的新文件保护。
 
 ## 选择执行引擎
 
-一次 `execute_macro` 请求使用一个 `engine`。同一会话可在不同请求中切换；不根据代码内容推断语言，不在失败或超时后换引擎重做。
+一次 `execute_macro` 请求使用一个有效 `engine`（参与 `request_id` 指纹绑定）。同一会话可在不同请求中切换；不在失败或超时后换引擎重做。
+
+- **默认引擎规则（省略 `engine` 时）**：
+  - 本机已绑定 STAR 2612 且具备可执行 `ccmpython3` 的会话，当请求为纯 `code` 步骤（不含完整 `macro` 源码、不传 `working_directory`、`imports`、`declarations`）时，自动选择 **`python_gateway`**；
+  - 含上述 Java 专用字段或非 2612 安装时，默认选择 **`java_batch`**；
+  - 显式传入 `engine` 时严格按指定引擎校验与执行，不静默回退。
+- 网关引擎支持传入 `release_gateway=true`（`execute_macro` 与 `execute_recipe` 均支持），在本次执行完成后同一会话锁内立即退役网关并附带 `gateway_release` 元数据，适合外部 GUI 协同减少占用。
 
 | 引擎 | 适合的工作 | 限制 |
 |---|---|---|
-| `java_batch`（默认） | 旧有调用、完整源宏、显式依赖、独立工作目录 | 每次派发启动临时客户端；旧指纹保持不变 |
-| `python_gateway` | 2612 连续探索、读写与回读、已有 `double[]` 批量取回 | 只接受 Python `code`；不用 Java `imports`、`declarations` |
-| `java_gateway` | 2612 已有 Java 方法体、JVM 内循环或聚合 | 只接受 Java `code`；保留 `imports`、`declarations` |
+| `python_gateway`（2612 纯代码默认） | 2612 连续探索、读写与回读、已有 `double[]` 批量取回、高频内置配方 | 只接受 Python `code`；不用 Java `imports`、`declarations`、`working_directory` |
+| `java_gateway` | 2612 已有 Java 方法体、JVM 内循环或聚合、`objects.gui_locations` | 只接受 Java `code`；保留 `imports`、`declarations`，不支持 `working_directory` 或完整 `macro` |
+| `java_batch`（非 2612 或完整宏默认） | 旧版本（2602/2510）、完整源宏、显式辅助源码/JAR、独立工作目录 | 每次派发启动临时客户端 |
 
 两个网关只用于本机绑定的 2612 会话。普通相对文件路径基于同一会话的 `gateway-work/`，不支持 `working_directory`，不要假定每个请求有独立的输出目录。对持久产物请明确传入工程中的绝对路径。完整源码、辅助源码和 JAR 继续通过默认引擎。网关只支持同步任务，不在步骤中启动脱离请求的线程、进程或异步写入。用户代码拥有进程权限，`effect` 和 `scope` 不是沙箱。进程级模块、环境或 Java 全局设置可能影响后续请求，命名空间隔离不等于进程隔离。
 
@@ -247,7 +253,7 @@ reconcile_execution(session_id, request_id, expected_review_token, assessment)
 
 知识 schema 2 必填 `problem/applicability/approach/certainty`，说明使用非空文字；可选 `title/tags/exceptions/recipe`。优先保留可迁移的调用顺序、参数化代码和实际踩坑，不把任务经过、项目对象名、路径、结果数值或当前状态当成方法主体。适用条件和必要限制仍须保留。
 
-`certainty` 取 `user_rule/single_observation/validated/uncertain`，它不是系统认证。单次观察可以形成带条件的可复用方法，不能宣称已经普遍验证。`recipe` 保存 `code/imports/parameters`，每个参数至少含 `type/description/required`；当前对象必须重新定位，不能默认历史引用。存储、检索和普通读取均不执行方法；`execute_recipe` 才显式绑定并执行，返回的记忆方法元数据也不附案例。
+`certainty` 取 `user_rule/single_observation/validated/uncertain`，它不是系统认证。单次观察可以形成带条件的可复用方法，不能宣称已经普遍验证。`recipe` 保存参数契约与可执行步骤：既支持 Python（`engine="python_gateway"` 或 `language="python"`，带 `code` 或 `steps`），也支持 Java（`code`/`imports`/`declarations`），每个参数至少含 `type/description/required`；写前安全扫描同样检查 Python 配方 `code`、`steps[].code` 及默认值中的敏感凭据。存储、检索和普通读取均不执行方法；`execute_recipe` 才显式绑定并执行，返回的记忆方法元数据也不附案例。
 
 `entry.evidence` 或 `changes.evidence` 可选，只需一段 `summary`，按需附 `kind/references/limitations`。`kind` 区分用户规则、资料、编译、运行及未知依据；引用最多八处既有材料。整条格式化证据最多4 KiB，这是上限而非应填长度，通常几句话和一两个引用即可。不复制原始数据、完整日志或项目交接，不为填证据额外运行、验证或生成报告；重复成功没有新信息时不追加案例。
 

@@ -81,7 +81,7 @@ Linux 进程身份、会话锁和 Simulation key 帮助确定当前目标，但�
 | 文件或分组 | 职责与关系 |
 | --- | --- |
 | [cli.py](<../../src/starbridge/cli.py>)、[mcp.py](<../../src/starbridge/mcp.py>)、[MCP 适配器](<../../src/starbridge/interfaces/mcp_server.py>)；包内 `__main__.py`、`__init__.py` | 模块、命令与协议入口；包初始化组织命名空间和版本。 |
-| [service.py](<../../src/starbridge/core/service.py>)、[json_io.py](<../../src/starbridge/core/json_io.py>) | 21 个公开业务方法编排、结果封套、严格 JSON 读取与值比较辅助。 |
+| [service.py](<../../src/starbridge/core/service.py>)、[json_io.py](<../../src/starbridge/core/json_io.py>) | 22 个公开业务方法编排（含 2612 默认引擎选择与 `release_gateway`）、结果封套、严格 JSON 读取与值比较辅助。 |
 | [interface_contract.py](<../../src/starbridge/core/interface_contract.py>)、[interface_exposure.py](<../../src/starbridge/core/interface_exposure.py>) | 当前调用契约（含 `capabilities` 元数据）、默认三个入口、按任务展开方法格式；不读取业务资料。 |
 | [api_docs.py](<../../src/starbridge/core/api_docs.py>)、[guide_docs.py](<../../src/starbridge/core/guide_docs.py>)、[javadoc.py](<../../src/starbridge/core/javadoc.py>) | 安装绑定、官方索引和 HTML 正文解析；保留版本、继承、预算和缺失范围。 |
 | [macros.py](<../../src/starbridge/core/macros.py>)、[macro_sources.py](<../../src/starbridge/core/macro_sources.py>) | 通用请求校验、指纹、完整宏及依赖冻结与物化。 |
@@ -101,7 +101,7 @@ Linux 进程身份、会话锁和 Simulation key 帮助确定当前目标，但�
 
 ## 接口与文档边界
 
-- [MCP 与 JSON CLI](<mcp.md>)维护 21 个业务方法、参数、结果与按需入口；能力汇总位于 `get_contract` 与 `starbridge://contract` 的 `capabilities` 字段。
+- [MCP 与 JSON CLI](<mcp.md>)维护 22 个业务方法、参数、结果与按需入口；能力汇总位于 `get_contract` 与 `starbridge://contract` 的 `capabilities` 字段。
 - 旧结构化目录、运行时发现、Inspector 快照与独立 File Bridge 代码和静态 JSON 已在 Phase 0 从主干移除；对应原说明文档已归档至 `docs/archive/`（见[技术文档索引](<index.md#已归档旧文档与历史复查>)），完整历史源码可从标签 `archive/structured-catalog` 查阅。
 - [历史任务依据](<../evidence/generic-execution.md>)只记录已做的范围，不随文档同步改写成新验证；当前未完成工作只在[TODO](<../../TODO.md>)维护，目标与方案不冒充当前架构。
 

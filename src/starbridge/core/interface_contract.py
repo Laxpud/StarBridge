@@ -54,7 +54,8 @@ USAGE_INSTRUCTIONS = (
     'list_recipes默认短索引，给recipe_id取完整条件/参数，include_source=true取steps/imports/declarations供审阅组合；'
     '已有适用方法无需重新编写，组合须处理helper、步骤和shared冲突。memory:ID 方法须审阅知识/参数并传 expected_revision，检索不执行。'
     '网格和计算默认拒绝触发已有自动保存；任务明确允许时传 allow_existing_autosave=true，不擅自改变用户设置。'
-    'execute_macro 默认 java_batch 执行 Java 代码或完整源码；本机绑定 2612 时也可显式选择 java_gateway 或 python_gateway 执行代码步骤，不自动切换引擎。'
+    'execute_macro 省略 engine 时，本机绑定 2612 会话的纯 code 步骤自动选用 python_gateway，其余情况默认 java_batch；也可显式指定 java_gateway 或 java_batch，不自动切换引擎。'
+    'GUI 协同成批操作后可传 release_gateway=true 或调用 release_gateway 立即释放网关并归还窗口，外部 GUI 默认空闲 5 秒自动释放。'
     '将已明确步骤集中在一个请求内减少客户端往返，步骤依赖通过 shared 传递。'
     '宏代码有完整权限，effect 只是影响声明；范围内的缺失读取须由步骤显式表达，不能把未读取当空值。'
     '每次宏请求使用稳定 request_id，结果检查 execution.steps，失败或超时先 get_execution，不盲目重试。'
@@ -124,7 +125,9 @@ PARAMETER_DESCRIPTIONS = {
     'request_id': '1–80 个 ASCII 字母、数字、下划线或短横线的稳定任务标识；同会话重复内容仅返回旧凭据，不重新执行。',
     'expected_review_token': 'get_execution.result.review.token 的当前值；绑定原请求、凭据摘要、会话及最近请求。证据或会话改变后须重新审阅，不凭旧标识解除限制。',
     'assessment': '调用者根据已有依据作出的明确判断，含 observations、accepted_scope、remaining_scope 和 evidence；只接受当前状态继续，不认证任务完成，不要求为确认另跑验证。',
-    'engine': 'java_batch 支持 Java 方法体及完整宏；java_gateway 和 python_gateway 仅限本机已绑定 2612 的会话，只接受 code，工作目录固定为私有会话子目录。不自动切换引擎，只执行明确受信代码，非沙箱。',
+    'engine': '可选执行引擎：python_gateway、java_gateway 或 java_batch。省略（null）时，本机已绑定 2612 会话的纯 code 步骤（无完整 macro/working_directory/imports/declarations）自动选用 python_gateway，其余情况默认 java_batch；不自动回退。只执行明确受信代码，非沙箱。',
+    'release_gateway': '仅对网关引擎生效：true 表示本次请求完成后于同一会话锁内立即释放常驻网关客户端并归还内存/GUI 控制权，不关闭会话或 STAR 服务；默认 false。',
+    'gateway_idle_seconds': '可选正有限秒数，覆盖本会话 2612 网关空闲自动释放时长（省略按环境变量或默认：外部 GUI 5 秒、自有后台 300 秒）。',
     'steps': '1–200个有序步骤，每项id/effect/scope。code为Java方法体或python_gateway的Python代码；仅java_batch可混用macro完整源码。effect=read|mutate覆盖全部用户代码，失败后剩余步骤不执行。',
     'working_directory': '仅java_batch：客户端绝对工作目录，作用于普通Java相对文件路径。完整宏省略时用共同entry_source父目录，来源目录不同时必须明确；纯code省略沿用请求目录。完整宏resolvePath仍绑定各自原入口文件，不复制资源或算例目录。',
     'parameters': '有限 JSON 参数对象，按数据传递，不作代码模板替换。Java 数值对应 Long/Double；Python 按原 JSON 解析。',
@@ -146,10 +149,18 @@ def memory_entry_schema(update=False):
         'type': {'enum': ['string', 'number', 'integer', 'boolean', 'object', 'array']},
         'description': TEXT, 'required': {'type': 'boolean'}},
         'required': ['type', 'description', 'required'], 'additionalProperties': True}
-    recipe = {'type': 'object', 'properties': {'code': TEXT,
+    step = object_schema({
+        'id': TEXT, 'effect': {'enum': ['read', 'mutate']}, 'scope': TEXT, 'code': TEXT,
+    })
+    recipe = {'type': 'object', 'properties': {
+        'engine': {'enum': list(ENGINES)},
+        'language': {'enum': ['java', 'Java', 'python', 'Python']},
+        'code': TEXT,
+        'steps': {'type': 'array', 'minItems': 1, 'maxItems': 200, 'items': step},
         'imports': {'type': 'array', 'items': TEXT},
+        'declarations': {'type': 'string'},
         'parameters': {'type': 'object', 'additionalProperties': parameter}},
-        'required': ['code', 'imports', 'parameters'], 'additionalProperties': True}
+        'required': ['parameters'], 'additionalProperties': True}
     optional = {'title': TEXT, 'tags': {'type': 'array', 'items': TEXT},
                 'exceptions': {'type': 'array', 'items': TEXT}, 'recipe': recipe}
     if update:
@@ -184,6 +195,14 @@ def tool_input_schema(method, schema):
     }.items():
         if name in parameters:
             parameters[name].update(bounds)
+    if 'gateway_idle_seconds' in parameters:
+        for branch in parameters['gateway_idle_seconds'].get('anyOf', [parameters['gateway_idle_seconds']]):
+            if branch.get('type') in ('number', 'integer'):
+                branch['exclusiveMinimum'] = 0
+    if 'engine' in parameters:
+        for branch in parameters['engine'].get('anyOf', [parameters['engine']]):
+            if branch.get('type') == 'string':
+                branch['enum'] = list(ENGINES)
     if 'result_view' in parameters:
         parameters['result_view']['enum'] = ['compact', 'full']
     if method == 'list_recipes':
@@ -256,10 +275,9 @@ def tool_input_schema(method, schema):
             'evidence': {'type': 'array', 'minItems': 1, 'maxItems': 50,
                          'items': object_schema({'source': TEXT, 'description': TEXT})}}))
     if method == 'execute_macro':
-        parameters['engine']['enum'] = list(ENGINES)
         parameters['intent']['enum'] = ['execute', 'explore']
         result['allOf'] = [
-            {'if': {'required': ['engine'], 'properties': {'engine': {'not': {'const': 'java_batch'}}}},
+            {'if': {'required': ['engine'], 'properties': {'engine': {'type': 'string', 'not': {'const': 'java_batch'}}}},
              'then': {'properties': {'steps': {'items': {'required': ['code']}},
                                      'working_directory': {'type': 'null'}}}},
             {'if': {'required': ['engine'], 'properties': {'engine': {'const': 'python_gateway'}}},
@@ -342,6 +360,7 @@ def usage_contract():
             'read_guide': 'result.text/range/code_blocks；正文按next_offset、链接按links_next_offset独立续读。期望摘要用source.sha256，source_changed不返回混合正文。检查complete_in_window，不把完整代码块当作已编译或实际执行。',
             'session': 'result为会话记录；star_version是版本绑定，version_source区分检测/运行时核验；lifecycle_compilation只证明最小模板编译。connection_discovery保留候选/匹配/未决数量、耗时和发现记录路径；显式create不探测。发现未完成时错误同样附此摘要且不启动新服务。status只检查进程，不重新核验版本。',
             'save_session': 'result.output 是实际绝对路径；session_metadata 为保存时元数据，不是全量快照或独立重载验证。',
+            'release_gateway': 'result.released/was_running/elapsed_ms/gateway_active 及更新后的 session_state；幂等且不关闭会话或外部 GUI。',
             'search_memory': 'result.candidates为有界摘要，保留memory_id/revision/certainty、summary及full_record获取参数；检查read_status/coverage/next_offset。方法全文和代码另用get_memory，案例证据不随搜索或普通读取返回。',
             'list_recipes': '默认view=index，仅含短索引及detail调用参数；选recipe_id读取参数、条件和依据；include_source=true返回source.steps/imports/declarations，不绑定参数或执行STAR。',
             'execute_recipe': 'result.recipe 保存方法来源；检查 result.execution 的逐步状态和各步骤返回的实际状态。',
@@ -391,7 +410,10 @@ def usage_contract():
             'description_format': '知识说明使用非空文字，不附项目案例元数据；evidence可选，独立记录只需summary。',
             'certainty': ['user_rule', 'single_observation', 'validated', 'uncertain'],
             'optional_entry_fields': ['memory_id', 'title', 'tags', 'exceptions', 'recipe', 'evidence'],
-            'recipe': {'code': '可复用方法源码，不自动执行', 'imports': 'Java导入名称数组',
+            'recipe': {'engine': '可选 python_gateway | java_gateway | java_batch',
+                       'code': '单步可复用方法源码（与 steps 二选一，不自动执行）',
+                       'steps': '可选多步可复用源码数组（与 code 二选一）',
+                       'imports': 'Java 导入名称数组（Python 配方省略或为空）',
                        'parameters': '参数名到{type,description,required}的映射；当前对象须按名称或代码在当前算例中重新定位。'},
             'update': 'expected_revision保护并发修订；可选知识字段null删除，evidence仅追加有新增价值的案例；写入只返回确认。',
             'activation': '有助于减少探索才搜索，已有上下文不重查；按需get_memory取得知识和代码，不要求先读案例。',

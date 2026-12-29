@@ -47,16 +47,38 @@ def session_version(state):
     return dict(version)
 
 
+def session_supports_gateway(state):
+    """判断已绑定会话是否为可启动本机 2612 网关的会话，不启动外部进程。"""
+    if not isinstance(state, dict):
+        return False
+    star = state.get('star')
+    if not isinstance(star, str) or not star:
+        return False
+    try:
+        version = session_version(state)
+    except ValueError:
+        return False
+    if version['release'] != '2612':
+        return False
+    try:
+        return os.access(Path(star).resolve().with_name('ccmpython3'), os.X_OK)
+    except OSError:
+        return False
+
+
 def public_session(state):
-    """返回连接状态及只读资源摘要；版本与进程内存分别报告，不执行收尾动作。"""
+    """返回连接状态及只读资源摘要；版本、默认引擎与进程内存分别报告，不执行收尾动作。"""
     keys = ('session_id', 'state', 'ownership', 'star_version', 'version_source',
-            'lifecycle_compilation', 'current_file',
+            'lifecycle_compilation', 'current_file', 'gateway_idle_seconds',
             'project_dir', 'modified', 'session_token', 'server_alive', 'active_request',
             'last_request', 'last_request_status', 'recovery_required', 'uncertain_request',
             'last_reconciliation', 'pending_reconciliations', 'connection_discovery')
     from .session_resources import resource_summary
-    return {**{key: state[key] for key in (*keys, 'host', 'port') if key in state},
-            'resources': resource_summary(state)}
+    result = {**{key: state[key] for key in (*keys, 'host', 'port') if key in state},
+              'resources': resource_summary(state)}
+    if 'star' in state and ('star_version' in state or 'catalog_target' in state):
+        result['default_engine'] = 'python_gateway' if session_supports_gateway(state) else 'java_batch'
+    return result
 
 
 def artifact_path(state, kind, filename, output=None):

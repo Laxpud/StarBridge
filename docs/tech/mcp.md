@@ -2,7 +2,7 @@
 
 [任务用法](<../usage.md>) · [技术入口](<index.md>) · [当前架构](<architecture.md>)
 
-当前源码契约（Phase 0 瘦身后）提供 3 个稳定 MCP 入口、21 个业务方法（5 个能力组）和 1 个契约资源，包含方法短索引/源码读取、宏结果视图、会话资源摘要及 2612 网关引擎选择。旧结构化目录、运行时发现与独立 File Bridge 对应的 10 个方法和 `starbridge://catalog/{release}` 资源已移除。历史协议度量保留原基线，不能作为本轮 STAR 运行依据。已安装的 MCP 需更新代码并重启连接才能使用新接口。
+当前源码契约（Phase 1 完成后）提供 3 个稳定 MCP 入口、22 个业务方法（5 个能力组）和 1 个契约资源，包含 2612 默认 `python_gateway`、Python 内置与记忆配方、显式网关释放（`release_gateway`）、方法短索引/源码读取、宏结果视图与会话资源摘要。旧结构化目录、运行时发现与独立 File Bridge 对应的 10 个方法和 `starbridge://catalog/{release}` 资源已移除。历史协议度量保留原基线，不能作为本轮 STAR 运行依据。已安装的 MCP 需更新代码并重启连接才能使用新接口。
 
 MCP 和 JSON CLI 共用 Core Service。正常任务以实际版本的官方 API／宏为主：按需取得资料和可靠代码，在同一已加载会话组织读取、判断、修改与回读，再检查逐步凭据和实际结果。具体契约与实际证据见[通用执行与工作记忆](<generic-execution.md>)；实现与真实 STAR 验证的区别见[验证边界](bridge-session.md#验证边界)。
 
@@ -18,7 +18,7 @@ MCP 进程不热重载 Python。源码或插件升级后，应先处理执行中
 
 ## 按需取得调用格式
 
-`expand_capabilities` 的 `capabilities` 可选择 `work`（会话／通用宏，9 个方法）、`api`（版本资料，4 个方法）、`memory`（工作记忆，5 个方法）、`recipes`（现成方法，2 个方法）或 `reference`（完整契约，1 个方法）。也可只传 `methods` 选择已知业务方法；两种选择合并去重，均省略时只给简短索引，不列出全部参数说明。
+`expand_capabilities` 的 `capabilities` 可选择 `work`（会话／通用宏，10 个方法）、`api`（版本资料，4 个方法）、`memory`（工作记忆，5 个方法）、`recipes`（现成方法，2 个方法）或 `reference`（完整契约，1 个方法）。也可只传 `methods` 选择已知业务方法；两种选择合并去重，均省略时只给简短索引，不列出全部参数说明。
 
 ```json
 {"methods": ["read_api", "get_execution"]}
@@ -30,25 +30,26 @@ MCP 进程不热重载 Python。源码或插件升级后，应先处理执行中
 {"method": "get_execution", "arguments": {"session_id": "<current session_id>", "request_id": "<original request_id>"}}
 ```
 
-向 `starbridge.execute` 传入的方法及参数使用同样结构。21 个业务方法分为 13 个只读查询方法（`starbridge.query`）和 8 个可能有副作用的执行方法（`starbridge.execute`）；`query` 明确拒绝执行类方法。Java 和 Python 代码即使声明 `effect=read` 仍走 `execute`，不把调用者声明当作代码沙箱。正常业务结果保持原封套、局部状态和 `isError`，不套第二层结果或自动重试；原 SDK 的 Strict 类型与默认值仍生效。
+向 `starbridge.execute` 传入的方法及参数使用同样结构。22 个业务方法分为 13 个只读查询方法（`starbridge.query`）和 9 个可能有副作用的执行方法（`starbridge.execute`）；`query` 明确拒绝执行类方法。Java 和 Python 代码即使声明 `effect=read` 仍走 `execute`，不把调用者声明当作代码沙箱。正常业务结果保持原封套、局部状态和 `isError`，不套第二层结果或自动重试；原 SDK 的 Strict 类型与默认值仍生效。
 
-能力展开的成功 `result` 最多 32 KiB（32768 字节），按 `json.dumps(..., ensure_ascii=False, allow_nan=False)` 的默认分隔符计量 UTF-8 字节，不含外层封套及协议转义；只在完整方法之间分页，不截坏 schema。`limit` 默认 16、上限 100；展开 `work` 的 9 个方法一次即可返回，仍受字节预算约束。按 `next_offset` 继续并保持选择不变。末页只说明没有后续页，`coverage.selection_complete` 才表示本页包含整个选择。单项超预算会明确报错，不返回无法推进的空页。
+能力展开的成功 `result` 最多 32 KiB（32768 字节），按 `json.dumps(..., ensure_ascii=False, allow_nan=False)` 的默认分隔符计量 UTF-8 字节，不含外层封套及协议转义；只在完整方法之间分页，不截坏 schema。`limit` 默认 16、上限 100；展开 `work` 的 10 个方法一次即可返回（无续页），仍受字节预算约束。按 `next_offset` 继续并保持选择不变。末页只说明没有后续页，`coverage.selection_complete` 才表示本页包含整个选择。单项超预算会明确报错，不返回无法推进的空页。
 
 这一层只改变入口和契约获取，不增加一次 STAR 往返。展开不读取 API 正文、记忆条目或算例；查询和执行才调用选定业务方法，已有方法格式可以直接复用。完整契约的 `usage.workflow.task` 描述正常宏任务；`usage.defaults` 来自 Core 签名，是可覆盖的省略行为。
 
 ## 业务方法与资源
 
-下表是当前全部 21 个可按需取得的业务方法，不是默认工具列表。MCP 将方法名和参数交给上面的稳定入口；JSON CLI 继续使用原业务方法名。会话内操作需要 `session_id`；契约、安装发现、资料查询（传 `installation` 时）及工作记忆接口不需要。`timeout` 单位为秒，会话操作默认 180，安装发现默认 30；客户端超时应更长。超时或断开不证明 STAR 操作已取消。
+下表是当前全部 22 个可按需取得的业务方法，不是默认工具列表。MCP 将方法名和参数交给上面的稳定入口；JSON CLI 继续使用原业务方法名。会话内操作需要 `session_id`；契约、安装发现、资料查询（传 `installation` 时）及工作记忆接口不需要。`timeout` 单位为秒，会话操作默认 180，安装发现默认 30；客户端超时应更长。超时或断开不证明 STAR 操作已取消。
 
 | 方法 | 分组 / 入口 | 主要参数 | 结果与限制 |
 |---|---|---|---|
 | `get_contract` | `reference` / `query` | 无 | schema 2 调用流程、`capabilities` 能力汇总、默认值、结果位置与恢复约定 |
 | `discover_installations` | `work` / `query` | `star` 或 `search_roots`，可选 `timeout` | 有界探测实际版本、`javadoc_root` 与 `gateway_available`，不加载算例、不自动选择 |
-| `open_session` | `work` / `execute` | `input`、`port+project_dir` 或 `create=true+project_dir` | 优先连接匹配算例；显式 `create=true` 从零创建空算例 |
-| `session_status` | `work` / `query` | `session_id` | 状态、进程身份、登记进程资源摘要与未确认请求；不启动 Java 客户端 |
+| `open_session` | `work` / `execute` | `input`、`port+project_dir` 或 `create=true+project_dir`，可选 `gateway_idle_seconds` | 优先连接匹配算例；显式 `create=true` 从零创建空算例；返回 `default_engine` |
+| `session_status` | `work` / `query` | `session_id` | 状态、进程身份、`default_engine`、登记进程资源摘要与未确认请求；不启动 Java 客户端 |
+| `release_gateway` | `work` / `execute` | `session_id` | 立即释放本会话常驻 2612 网关并回收 JVM 内存，保持会话与原 GUI/服务不变；空闲时幂等（`was_running=false`） |
 | `save_session` | `work` / `execute` | `session_id`，可选 `output` | 省略写回，给新路径另存；`output` 为实际绝对路径 |
 | `close_session` | `work` / `execute` | `session_id`，可选 `discard` | 外部会话断开并退役网关，自有服务检查修改状态后停止 |
-| `execute_macro` | `work` / `execute` | `session_id/request_id/steps`，可选 `engine/parameters/imports/declarations/intent/working_directory/result_view` | 默认 `java_batch` 可混用 `code` 与完整源码 `macro`；本机 2612 可选 `python_gateway` 或 `java_gateway` 执行 `code`；见[引擎及参数边界](<generic-execution.md#选择执行引擎>)。`result.engine` 标明引擎，不自动回退，不是沙箱 |
+| `execute_macro` | `work` / `execute` | `session_id/request_id/steps`，可选 `engine/release_gateway/parameters/imports/declarations/intent/working_directory/result_view` | 本机 2612 纯 `code` 请求省略 `engine` 时默认 `python_gateway`；含 Java 字段或非 2612 默认 `java_batch`；`release_gateway=true` 在执行后立即释放网关；见[引擎及参数边界](<generic-execution.md#选择执行引擎>) |
 | `get_execution` | `work` / `query` | `session_id/request_id`，可选 `result_view` | 原宏凭据、读取诊断、活动状态、可用审阅 token，以及固定材料清单与读取指引；不重做操作 |
 | `read_execution_artifact` | `work` / `query` | `session_id/request_id/artifact`，可选 `offset/limit_bytes/tail/expected_version` | 按需读取固定执行材料的字节窗口；区分缺失、变化与正文不完整，见[材料读取](<#按需读取执行材料>)；不启动 STAR、不解除未知结果 |
 | `reconcile_execution` | `work` / `execute` | `session_id/request_id/expected_review_token/assessment` | 根据已有依据显式接受当前状态；不重放、不保存、不追认旧任务完成，见[接受条件与边界](<generic-execution.md#根据已有观察接受当前状态>) |
@@ -56,12 +57,12 @@ MCP 进程不热重载 Python。源码或插件升级后，应先处理执行中
 | `read_api` | `api` / `query` | `java_class`；`installation` 或 `session_id`，可选 `member` 或 `members`、`offset/limit` | 单成员或同类最多 32 个成员共享读取；`member/members` 互斥。保留签名、说明、继承及各选择器覆盖，见[资料使用](<generic-execution.md#按任务取得实际版本的-api-资料>)和[续页规则](<#api-资料的预算与续页>) |
 | `search_guide` | `api` / `query` | `query`；`installation` 或 `session_id`，可选 `language/offset/limit` | 实际安装用户指南标题/摘要检索；不是全文或独立宏库搜索，不连接 STAR |
 | `read_guide` | `api` / `query` | `topic`；`installation` 或 `session_id`，可选 `language/offset/limit_chars/link_offset/link_limit/expected_sha256` | 有界正文、代码窗口与链接；代码块完整不代表宏可独立执行，见[指南读取](<generic-execution.md#用户指南宏示例与操作前提>) |
-| `list_recipes` | `recipes` / `query` | 可选 `recipe_id/include_source` | 默认短索引；指定 `recipe_id` 返回参数契约及证据，`include_source=true` 返回原始源码；不连接 STAR |
-| `execute_recipe` | `recipes` / `execute` | `session_id/request_id/recipe_id`，可选 `parameters/expected_revision/project_dir` | 执行内置方法或已审阅的 `memory:ID`；记忆方法必须匹配修订，拒绝旧 `object_reference` 配方 |
+| `list_recipes` | `recipes` / `query` | 可选 `recipe_id/include_source` | 默认短索引（含 `engines`）；指定 `recipe_id` 返回参数契约及证据，`include_source=true` 返回原始源码（含 `python_steps`）；不连接 STAR |
+| `execute_recipe` | `recipes` / `execute` | `session_id/request_id/recipe_id`，可选 `engine/release_gateway/parameters/expected_revision/project_dir` | 执行内置方法或已审阅的 `memory:ID`（支持 Python 与 Java 配方）；2612 省略 `engine` 时优先 `python_gateway`（Java 专用方法自动选 `java_gateway`）；拒绝旧 `object_reference` 配方 |
 | `search_memory` | `memory` / `query` | `query`，可选 `context/limit/offset/project_dir` | 默认五条知识摘要；空白关键词全部匹配知识，`context` 只排序，不搜索或返回案例证据 |
 | `get_memory` | `memory` / `query` | `memory_id`，可选 `project_dir` | 方法、代码、参数与限制，不打开或返回案例证据 |
 | `get_memory_evidence` | `memory` / `query` | `memory_id`，可选 `project_dir/evidence_id/offset/limit` | 仅明确追溯时分页读取关联的精简证据，不是复用前置，不打开引用材料 |
-| `record_memory` | `memory` / `execute` | `entry`，可选 `project_dir` | 写前拒绝常见认证值，新建知识及可选精简证据；只返回确认，错误不回显原内容 |
+| `record_memory` | `memory` / `execute` | `entry`，可选 `project_dir` | 写前拒绝常见认证值（含 Python 配方代码），新建知识及可选精简证据；只返回确认，错误不回显原内容 |
 | `update_memory` | `memory` / `execute` | `memory_id/expected_revision/changes`，可选 `project_dir` | 按修订更新；新输入、沿用知识及迁移备份均检查，见[敏感信息边界](<generic-execution.md#写前敏感信息约束>) |
 
 资源仅保留 `starbridge://contract`，与 `get_contract.result` 同源。
@@ -119,7 +120,7 @@ Phase 0 架构瘦身带来以下显式接口收敛（旧实现保留在本地标
 
 - **移除 10 个 `structured` 方法与目录资源**：移除 `get_capabilities`、`find_objects`、`browse_tree`、`search_settings`、`relocate_object`、`describe_object`、`read_properties`、`modify_property`、`execute_operation`、`inspect_session` 及资源 `starbridge://catalog/{release}`；通用能力摘要统一合入 `get_contract` 与 `starbridge://contract` 的 `capabilities` 字段。
 - **移除 `object_parameters` 绑定**：`execute_macro` 不再接受基于旧 `object_id` 的 `object_parameters`；`objects.gui_locations` 改为从 `Simulation` 根节点按可选 `child_path`（`java_class` / `name`）和 `property_name` 定位，不再依赖 `DiscoveryRuntime`。旧记忆中含 `object_reference` 的配方保持只读兼容，执行时拒绝。
-- **按需入口与结果视图保持不变**：默认仍提供 `expand_capabilities`、`query`、`execute` 三个稳定入口（原始 MCP 协议的 `"tools/call"` 请求仍兼容直接按现存 21 个业务方法名调用，但不建议新接入依赖）；`list_recipes` 短索引/源码读取、`execute_macro/execute_recipe/get_execution` 的 `result_view=compact|full` 与 `resources` 摘要均保持兼容。
+- **按需入口与结果视图保持不变**：默认仍提供 `expand_capabilities`、`query`、`execute` 三个稳定入口（原始 MCP 协议的 `"tools/call"` 请求仍兼容直接按现存 22 个业务方法名调用，但不建议新接入依赖）；`list_recipes` 短索引/源码读取、`execute_macro/execute_recipe/get_execution` 的 `result_view=compact|full` 与 `resources` 摘要均保持兼容。
 - 历史结构化与迁移文档归档于 `docs/archive/`（见[技术文档索引](<index.md#已归档旧文档与历史复查>)）。
 
 ## 同源 JSON CLI

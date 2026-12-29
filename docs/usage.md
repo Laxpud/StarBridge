@@ -34,9 +34,9 @@
 
 **操作：**通过`starbridge.execute`调用`execute_macro`，把相关读取、条件判断、修改和回读组织为步骤。现成方法适用时可调用`execute_recipe`，但方法列表不是能力上限。完整宏可原样附带显式辅助源码/JAR；当前纯code没有顶层依赖参数，详见[完整宏用法](<tech/generic-execution.md#原样复用完整宏与辅助源码>)。
 
-**选执行方式：**已有 Java 宏、完整源码、指定工作目录或旧版本，沿用默认 `java_batch`。本机 2612 上，需要根据观察连续做判断时可选 `python_gateway`；已有 Java 方法体或需要在 JVM 内集中处理大量对象时可选 `java_gateway`。两个网关引擎可以在同一会话交替使用。不要换引擎重试一次结果未知的修改。
+**选执行方式：**本机 STAR 2612 会话上，纯 `code` 步骤省略 `engine` 时自动走 **`python_gateway`**（高频内置配方如 `solver.status`/`solver.step`/`report.export` 同样默认 `python_gateway`；`objects.gui_locations` 自动走 `java_gateway`）；需要 JVM 内大循环或已有 Java 方法体时显式传 `java_gateway`；已有完整 Java 宏、显式辅助源码/JAR、指定工作目录或旧版本（2602/2510）走 `java_batch`。两个网关引擎可在同一会话交替使用，不要换引擎重试一次结果未知的修改。
 
-例如，在已打开的 2612 会话中一次读出区域名称，不需要重开 GUI：
+例如，在已打开的 2612 会话中一次读出区域名称，不需要重开 GUI（省略 `engine` 即默认 `python_gateway`，附 `release_gateway: true` 可在本次读完后立即释放 GUI 批处理占用）：
 
 ```json
 {
@@ -44,7 +44,7 @@
   "arguments": {
     "session_id": "<open_session 返回的标识>",
     "request_id": "regions-01",
-    "engine": "python_gateway",
+    "release_gateway": true,
     "steps": [{
       "id": "regions", "effect": "read", "scope": "当前模拟的区域显示名称",
       "code": "result['names'] = [r.getPresentationName() for r in sim.getRegionManager().getRegions()]"
@@ -53,7 +53,7 @@
 }
 ```
 
-JSON CLI 只传内层 `arguments` 对象。相同请求标识只返回原凭据；要观察后续变化，给新的读取分配新标识。网关使用期间，GUI 可能显示 `Batch Running`，部分按钮暂时不可用。交还外部窗口时用 `close_session` 断开，或等待[空闲释放](<tech/bridge-session.md#2612-网关生命周期>)。只运行明确受信的代码。
+JSON CLI 只传内层 `arguments` 对象。相同请求标识只返回原凭据；要观察后续变化，给新的读取分配新标识。网关使用期间，GUI 可能显示 `Batch Running`，部分按钮暂时不可用。要立即交还外部窗口但保留会话绑定时，可在请求传 `release_gateway: true` 或单独调用 `release_gateway(session_id)`，也可等待[空闲自动释放](<tech/bridge-session.md#2612-网关生命周期>)（外部 GUI 默认 5 秒）；要彻底断开会话绑定用 `close_session`。只运行明确受信的代码。
 
 **结果：**逐项检查步骤与业务结果，而非只看顶层`ok`。普通步骤须返回需要解释的数据；原样宏成功可能仅表示入口返回，必要时追加明确的业务回读。
 

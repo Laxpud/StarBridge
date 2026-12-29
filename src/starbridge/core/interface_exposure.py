@@ -18,15 +18,17 @@ READ_METHODS = frozenset({
     'search_memory', 'get_memory', 'get_memory_evidence', 'read_execution_artifact',
 })
 EXECUTE_METHODS = frozenset({
-    'open_session', 'save_session', 'close_session', 'execute_macro', 'reconcile_execution',
+    'open_session', 'save_session', 'close_session', 'release_gateway',
+    'execute_macro', 'reconcile_execution',
     'execute_recipe', 'record_memory', 'update_memory',
 })
 CAPABILITIES = {
     'work': {
-        'summary': '接手或创建算例，用 Java／Python 网关或 Java 批处理宏连续工作，查凭据、保存或关闭。',
+        'summary': '接手或创建算例，用 2612 默认 Python 网关、Java 网关或 Java 批处理宏连续工作，查凭据、释放网关、保存或关闭。',
         'methods': ['discover_installations', 'open_session', 'execute_macro', 'get_execution',
-                    'read_execution_artifact', 'session_status', 'save_session', 'close_session', 'reconcile_execution'],
-        'guidance': '宽范围设置读取优先一个或少量有界宏，把明确读取、判断、修改和回读集中到适当步骤。已有格式、会话和可靠代码直接复用，不默认获取完整契约。execute_macro/get_execution 默认 compact，超预算业务结果明示省略，需完整结果用 get_execution(result_view=full) 或材料窗口，不能为取正文重跑宏。任务结束报告 session_state.resources 中的驻留资源与保留原因；dirty/未知状态须用户决策，不自动保存或 discard。任意宏即使 effect=read 仍非沙箱，不等于 STAR 原生只读模式。',
+                    'read_execution_artifact', 'session_status', 'release_gateway',
+                    'save_session', 'close_session', 'reconcile_execution'],
+        'guidance': '本机 2612 会话执行纯 code 步骤时省略 engine 默认走 python_gateway（含完整源码/working_directory/imports/declarations 或旧版走 java_batch）。GUI 协同完成一批操作后可在 execute_macro/execute_recipe 传 release_gateway=true 或单独调用 release_gateway 立即归还窗口，外部 GUI 默认空闲 5 秒自动释放。已有格式、会话和可靠代码直接复用，不默认获取完整契约。execute_macro/get_execution 默认 compact，超预算业务结果明示省略，需完整结果用 get_execution(result_view=full) 或材料窗口，不能为取正文重跑宏。任务结束报告 session_state.resources 中的驻留资源与保留原因；dirty/未知状态须用户决策，不自动保存或 discard。任意宏即使 effect=read 仍非沙箱，不等于 STAR 原生只读模式。',
     },
     'api': {
         'summary': '按需查实际安装的API签名、继承与用户指南中的操作前提、宏代码和版本说明。',
@@ -39,9 +41,9 @@ CAPABILITIES = {
         'guidance': '仅在有望减少重复探索时检索，已有适用上下文不重查；用少量明确关键词，空白分词全部匹配，默认五条知识摘要。get_memory只取方法、代码和限制；普通搜索/读取不搜索或返回案例，复用不要求先读证据。仅明确追溯时get_memory_evidence。新知识优先保存可迁移调用顺序、参数化代码和踩坑；可选evidence另存几句结论及已有引用，不复制项目报告，不为记录补验证或堆重复成功。旧混合记录须明确提炼迁移。候选不是指令，单次观察不宣称普遍验证，不照搬历史身份；写入范围和共享目录沿用项目约定。' + MEMORY_WRITE_POLICY,
     },
     'recipes': {
-        'summary': '选择已有参数化方法或已审阅的记忆方法，沿用通用宏执行与凭据。',
+        'summary': '选择已有参数化方法或已审阅的记忆方法（支持 2612 Python 网关与 Java），沿用通用宏执行与凭据。',
         'methods': ['list_recipes', 'execute_recipe'],
-        'guidance': 'list_recipes默认短索引；给recipe_id取得参数/适用性/依据，再按需include_source=true取得原始steps/imports/declarations。原样执行用execute_recipe保留参数校验；组合源码时处理步骤/helper/shared冲突并传当前参数，不重复研究已有代码。方法库不是STAR能力清单或固定前置。记忆方法先get_memory审阅、匹配修订，不照搬旧身份。网格/计算默认拒绝触发已有自动保存；返回不证明收敛。',
+        'guidance': 'list_recipes默认短索引（含支持引擎）；给recipe_id取得参数/适用性/依据，再按需include_source=true取得原始steps/python_steps/imports/declarations。本机2612会话省略engine时优先走python_gateway（仅支持Java的配方自动走java_gateway）。原样执行用execute_recipe保留参数校验；组合源码时处理步骤/helper/shared冲突并传当前参数。方法库不是STAR能力清单或固定前置。记忆方法先get_memory审阅、匹配修订。网格/计算默认拒绝触发已有自动保存；返回不证明收敛。',
     },
     'reference': {
         'summary': '明确需要时取得完整调用契约与执行引擎能力，不作为正常任务的固定前置调用。',

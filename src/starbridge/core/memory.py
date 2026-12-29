@@ -163,18 +163,61 @@ def _description(value, name):
 
 
 def _recipe(value):
-    """校验可复用方法与当前参数契约，不执行代码或补造对象引用。
+    """校验可复用方法与当前参数契约，支持 Java 与 Python 配方，不执行代码或补造对象引用。
 
-    object_reference 必须由新任务定位，不能保存历史 object_id 默认值；普通参数
-    可以保留确有复用价值的单位和约束。该校验不认证 Java 语义或行为安全。
+    object_reference 仅保留历史已存记录读取兼容，不能保存历史 object_id 默认值；普通参数
+    可以保留确有复用价值的单位和约束。该校验不认证代码语义或行为安全。
     """
     if not isinstance(value, dict):
         raise ValueError('recipe must be a JSON object')
-    _text(value.get('code'), 'recipe.code')
-    if not isinstance(value.get('imports'), list):
-        raise ValueError('recipe.imports must be a list')
-    for item in value['imports']:
-        _text(item, 'recipe.imports item')
+    engine = value.get('engine')
+    if engine is not None and engine not in ('java_batch', 'java_gateway', 'python_gateway'):
+        raise ValueError('recipe.engine must be java_batch, java_gateway or python_gateway')
+    language = value.get('language')
+    if language is not None:
+        _text(language, 'recipe.language')
+    is_python = (engine == 'python_gateway'
+                 or (isinstance(language, str) and language.casefold() == 'python'))
+    if is_python and engine in ('java_batch', 'java_gateway'):
+        raise ValueError('Python recipe cannot specify a Java engine')
+    if not is_python and isinstance(language, str) and language.casefold() != 'java':
+        raise ValueError('recipe.language must be java or python')
+    has_code = 'code' in value
+    has_steps = 'steps' in value
+    if has_code == has_steps:
+        if is_python:
+            raise ValueError('Python recipe must provide exactly one of code or steps')
+        if not has_code:
+            raise ValueError('recipe.code must be non-empty text')
+        raise ValueError('recipe must provide either code or steps, not both')
+    if has_code:
+        _text(value.get('code'), 'recipe.code')
+    else:
+        steps = value.get('steps')
+        if not isinstance(steps, list) or not 1 <= len(steps) <= 200:
+            raise ValueError('recipe.steps must contain 1-200 step objects')
+        seen = set()
+        for step in steps:
+            if not isinstance(step, dict) or set(step) != {'id', 'effect', 'scope', 'code'}:
+                raise ValueError('Each recipe step requires id, effect, scope and code')
+            _identifier(step['id'], 'recipe.steps[].id')
+            if step['id'] in seen:
+                raise ValueError('recipe.steps ids must be unique')
+            seen.add(step['id'])
+            if step['effect'] not in ('read', 'mutate'):
+                raise ValueError('recipe.steps[].effect must be read or mutate')
+            _text(step['scope'], 'recipe.steps[].scope')
+            _text(step['code'], 'recipe.steps[].code')
+    if is_python:
+        if value.get('imports') not in (None, []):
+            raise ValueError('Python recipe does not support Java imports')
+        if value.get('declarations', '') != '':
+            raise ValueError('Python recipe does not support Java declarations')
+    else:
+        if not isinstance(value.get('imports'), list):
+            raise ValueError('recipe.imports must be a list')
+        for item in value['imports']:
+            _text(item, 'recipe.imports item')
     parameters = value.get('parameters')
     if not isinstance(parameters, dict):
         raise ValueError('recipe.parameters must map names to explicit parameter contracts')
@@ -189,8 +232,6 @@ def _recipe(value):
             raise ValueError('Recipe parameter required must be boolean')
         if contract['type'] == 'object_reference' and 'default' in contract:
             raise ValueError('Object references must be resolved for the current case, not defaulted')
-    if 'language' in value:
-        _text(value['language'], 'recipe.language')
 
 
 def _timestamp(value, field):

@@ -237,3 +237,90 @@ result['inheritable'] = [os.get_inheritable(int(fd.name)) for fd in Path('/proc/
         data = self.service.get_execution(self.session, 'held')
         self.assertEqual(data['execution']['status'], 'completed')
         self.assertEqual(data['session_state']['state'], 'ready')
+
+    def test_idle_timeout_defaults_env_session_override_and_validation(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(gateway_transport.GUI_IDLE_ENV, None)
+            os.environ.pop(gateway_transport.OWNED_IDLE_ENV, None)
+            self.assertEqual(gateway_transport.resolve_gateway_idle_seconds({'ownership': 'external'}), 5.0)
+            self.assertEqual(gateway_transport.resolve_gateway_idle_seconds({'ownership': 'owned'}), 300.0)
+        with patch.dict(os.environ, {gateway_transport.GUI_IDLE_ENV: '2.5',
+                                     gateway_transport.OWNED_IDLE_ENV: '45'}):
+            self.assertEqual(gateway_transport.resolve_gateway_idle_seconds({'ownership': 'external'}), 2.5)
+            self.assertEqual(gateway_transport.resolve_gateway_idle_seconds({'ownership': 'owned'}), 45.0)
+            self.assertEqual(
+                gateway_transport.resolve_gateway_idle_seconds({'ownership': 'external', 'gateway_idle_seconds': 1.25}),
+                1.25)
+        for bad in (0, -1, float('nan'), float('inf'), -float('inf'), True, False, '5'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                gateway_transport.validate_gateway_idle_seconds(bad)
+        for bad_env in ('0', '-2', 'nan', 'inf', 'abc'):
+            with (self.subTest(bad_env=bad_env),
+                  patch.dict(os.environ, {gateway_transport.GUI_IDLE_ENV: bad_env}),
+                  self.assertRaises(ValueError)):
+                gateway_transport.resolve_gateway_idle_seconds({'ownership': 'external'})
+
+    def test_short_session_idle_timeout_auto_releases_worker(self):
+        state = json.loads(self.state.read_text())
+        state['gateway_idle_seconds'] = 0.25
+        sessions.write_json(self.state, state)
+        self.execute('quick', 'result["ok"] = True')
+        worker = json.loads(self.state.read_text())['gateway_worker']
+        deadline = time.monotonic() + 3.0
+        while sessions.process_identity(worker['pid']) == worker:
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        # 会话仍保持 ready，下次请求按需拉起新 worker。
+        self.assertEqual(self.service.session_status(self.session)['state'], 'ready')
+        again = self.execute('after-idle', 'import os; result["pid"] = os.getpid()')
+        self.assertNotEqual(again['execution']['steps'][0]['result']['pid'], worker['pid'])
+
+    def test_release_session_gateway_is_explicit_idempotent_and_preserves_session(self):
+        # 尚未启动网关时调用应幂等返回 was_running=False。
+        idle_release = sessions.release_session_gateway(self.session)
+        self.assertTrue(idle_release['released'])
+        self.assertFalse(idle_release['was_running'])
+        self.assertFalse(idle_release['gateway_active'])
+        self.assertEqual(idle_release['session_id'], self.session)
+        self.assertGreaterEqual(idle_release['elapsed_ms'], 0.0)
+        self.assertEqual(idle_release['session_state']['state'], 'ready')
+
+        # 启动常驻网关后显式释放，worker 退出但会话保持 ready，可立即重新拉起。
+        first = self.execute('warm', 'import os; result["pid"] = os.getpid()')
+        worker = json.loads(self.state.read_text())['gateway_worker']
+        released = sessions.release_session_gateway(self.session)
+        self.assertTrue(released['released'])
+        self.assertTrue(released['was_running'])
+        self.assertFalse(released['gateway_active'])
+        self.assertIsNone(sessions.process_identity(worker['pid']))
+        self.assertNotIn('gateway_worker', json.loads(self.state.read_text()))
+        self.assertEqual(released['session_state']['state'], 'ready')
+
+        # 再次调用仍幂等；后续宏调用按需重建新 worker。
+        repeat = sessions.release_session_gateway(self.session)
+        self.assertFalse(repeat['was_running'])
+        second = self.execute('reborn', 'import os; result["pid"] = os.getpid()')
+        self.assertNotEqual(second['execution']['steps'][0]['result']['pid'],
+                            first['execution']['steps'][0]['result']['pid'])
+
+    def test_release_session_gateway_blocks_during_active_execution_and_on_closed_session(self):
+        code = ("from pathlib import Path\nimport time\nPath('entered').touch()\n"
+                "while not Path('continue').exists(): time.sleep(.02)\nresult['ok']=True")
+        command = (f'import sys; sys.path.insert(0, {str(SRC)!r}); from starbridge.core.service import Service; '
+                   f'Service().execute_macro({self.session!r}, "busy-release", {step(code)!r}, '
+                   'engine="python_gateway", timeout=10)')
+        with subprocess.Popen([sys.executable, '-c', command], cwd=self.root) as controller:
+            try:
+                deadline = time.monotonic() + 5
+                while not (self.work / 'entered').exists():
+                    self.assertIsNone(controller.poll())
+                    self.assertLess(time.monotonic(), deadline)
+                    time.sleep(.02)
+                with self.assertRaises(sessions.OperationBusy):
+                    sessions.release_session_gateway(self.session)
+            finally:
+                (self.work / 'continue').touch()
+        self.assertEqual(self.service.get_execution(self.session, 'busy-release')['execution']['status'], 'completed')
+        self.close()
+        with self.assertRaisesRegex(ValueError, 'Session is closed'):
+            sessions.release_session_gateway(self.session)

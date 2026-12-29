@@ -34,7 +34,7 @@ _CONTRACT_METADATA = frozenset({
 _SAFE_FIELDS = frozenset({
     'entry', 'changes', 'arguments', 'method', 'memory_id', 'project_dir', 'expected_revision',
     'problem', 'applicability', 'approach', 'certainty', 'title', 'tags', 'exceptions', 'recipe',
-    'code', 'imports', 'parameters', 'effect', 'scope', 'language', 'declarations',
+    'code', 'imports', 'parameters', 'effect', 'scope', 'language', 'declarations', 'engine', 'steps', 'id',
     'evidence', 'summary', 'kind', 'references', 'limitations', 'evidence_ids', 'evidence_id',
     'schema_version', 'revision', 'created_at', 'updated_at', 'source', 'observed_effect', 'evidence_scope',
     'default', 'value', 'const',

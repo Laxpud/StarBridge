@@ -100,10 +100,12 @@ class GatewayInterfaceTests(unittest.IsolatedAsyncioTestCase):
         schema = macro['arguments_schema']
         self.assertEqual(macro['tool'], 'starbridge.execute')
         self.assertIn('bulk_doubles(java_array)', macro['description'])
-        self.assertEqual(schema['properties']['engine']['enum'], ['java_batch', 'java_gateway', 'python_gateway'])
+        engine_branches = schema['properties']['engine']['anyOf']
+        string_branch = next(branch for branch in engine_branches if branch.get('type') == 'string')
+        self.assertEqual(string_branch['enum'], ['java_batch', 'java_gateway', 'python_gateway'])
         self.assertNotIn('language', schema['properties'])
-        self.assertEqual(schema['properties']['engine']['default'], 'java_batch')
-        self.assertEqual(contract()['usage']['defaults']['execute_macro']['engine'], 'java_batch')
+        self.assertIsNone(schema['properties']['engine']['default'])
+        self.assertIsNone(contract()['usage']['defaults']['execute_macro']['engine'])
         self.assertEqual(contract()['capabilities']['generic_execution']['engines'], list(macros.ENGINES))
         with patch.object(Service, '_operate', return_value={}) as operate:
             for fields in ({}, {'engine': 'java_gateway'}, {'engine': 'python_gateway', 'imports': []}):
@@ -117,7 +119,7 @@ class GatewayInterfaceTests(unittest.IsolatedAsyncioTestCase):
         source = {'id': 'full', 'effect': 'read', 'scope': 'case',
                   'macro': {'entry_source': '/not-read.java', 'entry_class': 'Example'}}
         self.assertTrue(validator.is_valid({**ARGUMENTS, 'steps': [STEP, source]}))
-        invalid = [{'engine': engine} for engine in ('python', '', None, False)] + [{'language': 'python'}]
+        invalid = [{'engine': engine} for engine in ('python', '', False)] + [{'language': 'python'}]
         for engine in ('java_gateway', 'python_gateway'):
             invalid.extend([{'engine': engine, 'working_directory': '/'}, {'engine': engine, 'steps': [STEP, source]}])
         invalid.extend({'engine': 'python_gateway', **fields} for fields in (

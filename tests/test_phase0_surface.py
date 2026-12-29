@@ -24,11 +24,11 @@ REMOVED_METHODS = (
 
 class Phase0SurfaceTests(unittest.IsolatedAsyncioTestCase):
     async def test_legacy_structured_methods_and_catalog_resource_are_removed(self):
-        self.assertEqual(len(METHODS), 21)
+        self.assertEqual(len(METHODS), 22)
         self.assertNotIn('structured', CAPABILITIES)
         self.assertEqual(set(CAPABILITIES), {'work', 'api', 'memory', 'recipes', 'reference'})
         self.assertEqual(len(READ_METHODS), 13)
-        self.assertEqual(len(EXECUTE_METHODS), 8)
+        self.assertEqual(len(EXECUTE_METHODS), 9)
         catalog = await mcp_server.method_catalog()
         self.assertEqual(set(catalog), set(METHODS))
         for removed in REMOVED_METHODS:
@@ -47,7 +47,7 @@ class Phase0SurfaceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data['methods'], list(METHODS))
         self.assertEqual(data['capabilities']['generic_execution']['engines'], list(macros.ENGINES))
         self.assertEqual(data['capabilities']['session_lifecycle']['methods'],
-                         ['open_session', 'save_session', 'close_session'])
+                         ['open_session', 'save_session', 'close_session', 'release_gateway'])
         self.assertEqual(Service().call('get_contract', {})['result'], data)
         index = expand(await mcp_server.method_catalog())
         self.assertEqual([item['id'] for item in index['capabilities']],

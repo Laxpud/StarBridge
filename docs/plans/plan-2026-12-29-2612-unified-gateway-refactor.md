@@ -1,6 +1,6 @@
 # STAR-CCM+ 2612 统一网关与架构瘦身计划
 
-**状态：进行中（Phase 0 已完成并验收，Phase 1–2 待执行）**
+**状态：进行中（Phase 0、Phase 1 已完成并验收，Phase 2 待执行）**
 
 - 计划日期：2026-12-29
 - 工作分支：`dev`（删除旧模块前已在 `main` 基线 `7eaea1a` 创建本地留档标签 `archive/structured-catalog`）
@@ -72,7 +72,13 @@ GUI 协同场景与后台独立场景**统一**通过受管 `ccmpython3` 启动�
    - 运行 `python3 scripts/release_version.py` 校验版本元数据一致；
    - 运行文档审计脚本确认同步后的活动技术文档无断链或失效源码路径。
 
-### Phase 1：2612 `python_gateway` 一等公民化
+### Phase 1：2612 `python_gateway` 一等公民化（已完成）
+
+**交付结果**：已全部落地并通过离线与实机 2612 验收——
+- **默认引擎**：本机 2612 纯 `code` 请求省略 `engine` 时自动选用 `python_gateway`（含 Java 字段或非 2612 维持 `java_batch`），有效引擎绑定进 `request_id` 指纹，会话元数据返回 `default_engine`；
+- **Python 配方与工作记忆**：`execute_recipe` 支持 `engine` 与 `release_gateway`，7/8 内置配方补齐原生 `python_gateway` 实现（保留自动保存预检与 `CREATE_NEW` 不覆盖保护），`objects.gui_locations` 在 2612 默认 `java_gateway`；工作记忆及 `memory_safety.py` 扩展支持 Python 配方并拦截其中凭据；
+- **GUI 释放优化**：外部 GUI 默认空闲释放缩短为 5.0 秒（支持 `open_session(..., gateway_idle_seconds=...)` 及环境变量覆盖），新增 `release_gateway(session_id)`（共 22 个业务方法）与 `execute_macro`/`execute_recipe` 的 `release_gateway=true` 同锁原子释放；
+- **验证通过**：164 项离线 + 2612 `ccmpython3` 单测全部通过；本机 STAR 2612 Build `21.06.007-R8` 后台实测（`channel.sim` 副本）：冷连 4.21 s、热读中位 4.47 ms、`solver.status` 26.31 ms、`report.export` 38.84 ms（重复目标拒绝）、`solver.step` 34.54 ms（迭代 5→6）、`objects.gui_locations` 908 ms（`java_gateway`）、内联与显式释放网关 0.63–0.73 s（RSS 从 970→455 MiB 完整回收）；隔离 Xvfb 2612 GUI 实测：普通 GUI 接入默认 `python_gateway` 读取成功，显式 `release_gateway` 0.73 s 释放且原 GUI 与服务保持存活。
 
 **目标**：让 2612 会话的日常探索、读写与高频内置/记忆配方默认享受 10 ms 级常驻网关，并进一步降低 GUI 协同时的窗口占用感。
 

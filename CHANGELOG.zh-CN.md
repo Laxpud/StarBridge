@@ -13,6 +13,9 @@
 
 ### 新增
 
+- 新增 `release_gateway(session_id)` 业务方法（收敛后的公开接口共 22 个业务方法、5 个能力组），并在 `execute_macro` 与 `execute_recipe` 增加可选 `release_gateway=true` 标志，支持执行完毕后立即释放常驻网关而不关闭会话或原 GUI。
+- 支持通过 `open_session(..., gateway_idle_seconds=...)` 与环境变量（`STARBRIDGE_GUI_GATEWAY_IDLE_SECONDS`、`STARBRIDGE_OWNED_GATEWAY_IDLE_SECONDS`）配置网关空闲释放时长，并将外部 GUI 默认空闲释放从 8 秒缩短至 5 秒。
+- 为 8 个内置配方中的 7 个（`solver.status`、`solver.step`、`solver.run`、`mesh.generate`、`plot.export`、`table.export`、`report.export`）补齐原生 `python_gateway` 实现（保留自动保存预检与 `CREATE_NEW` 不覆盖保护），并扩展工作记忆配方及写前密钥检查以支持 Python 配方。
 - 为 `execute_macro` 增加本机 STAR-CCM+ 2612 可选会话网关引擎（`python_gateway` 与 `java_gateway`），支持 GUI 与自有后台会话复用、通过 `bulk_doubles` 批量取回 `double[]` 数组及跨进程请求恢复。
 - 为 `record_memory` 和 `update_memory` 增加写前认证凭据与密钥拦截检查，拒绝时只返回安全字段位置与类别，不回显原文。
 - 分离工作记忆中的可复用知识与精简案例证据（新增 `get_memory_evidence`），并提供旧混合记录的显式迁移与备份支持。
@@ -21,7 +24,8 @@
 
 ### 调整
 
-- 将公开 MCP/CLI 业务方法从 31 个收敛至 21 个（5 个能力组：`work`、`api`、`memory`、`recipes`、`reference`，仍由 3 个按需入口承载），将能力汇总迁入 `get_contract` 与 `starbridge://contract` 的 `capabilities` 字段，并在 `discover_installations` 中报告 `gateway_available`。
+- 本机 STAR-CCM+ 2612 会话在省略 `engine` 时，纯 `code` 的 `execute_macro` 请求及支持 Python 网关的 `execute_recipe` 请求默认自动选用 `python_gateway`（仅支持 Java 的 `objects.gui_locations` 自动选用 `java_gateway`），有效引擎纳入 `request_id` 指纹并在会话元数据中返回 `default_engine`。
+- 将公开 MCP/CLI 业务方法收敛至 22 个（5 个能力组：`work`、`api`、`memory`、`recipes`、`reference`，仍由 3 个按需入口承载），将能力汇总迁入 `get_contract` 与 `starbridge://contract` 的 `capabilities` 字段，并在 `discover_installations` 中报告 `gateway_available`。
 - 调整内置 `objects.gui_locations` 配方，改为从当前 `Simulation` 根节点 `SimulationProcessNode` 按可选 `child_path`（`java_class`/`name`）与 `property_name` 定位，不再依赖 `object_id` 或 `DiscoveryRuntime`。
 - 迁出共用基础设施（`core/json_io.py`、`core/javadoc.py`、`java_runtime.py` 中的 `java_literal`、`session_bridge.py` 中的 `ModificationRejected`），移除 `session_bridge.py` 中的旧 `inspect`/`describe`/`read`/`modify` 子命令（`start` 的 `--catalog-release` 改为 `--release`）。
 

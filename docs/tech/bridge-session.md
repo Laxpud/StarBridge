@@ -17,7 +17,7 @@ MCP `open_session` 或共享 CLI 的参数示例：
 }
 ```
 
-返回 `session_id`，后续调用原样传回，不再要求调用者创建会话目录。项目位置默认采用算例所在目录，也可用 `project_dir` 指定既有目录。位置在连接时固定，另存为不会迁移项目目录。
+返回 `session_id`、`default_engine`（本机 2612 且具备可执行 `ccmpython3` 时为 `python_gateway`，否则为 `java_batch`）及可选 `gateway_idle_seconds`，后续调用原样传回 `session_id`，不再要求调用者创建会话目录。项目位置默认采用算例所在目录，也可用 `project_dir` 指定既有目录。位置在连接时固定，另存为不会迁移项目目录。`open_session` 可选传 `gateway_idle_seconds`（有限正数）为本次会话定制网关空闲释放时长。
 
 自动发现限于同一用户、所选安装的原生进程以及 Linux `/proc` 可见的监听套接字。仅当进程有唯一有效的 `-port P -portrange 1` 声明，且确实拥有正在监听的 P 时，默认只探测 P，不再把同进程的辅助端口一并当作接入端口。依据不足时保留实际监听候选，不猜端口用途；显式 `port` 只选择实际监听该端口的候选。
 
@@ -49,7 +49,7 @@ python3 bridge/runner/session_bridge.py save --session-id SESSION_ID \
 1. 首次显式请求 `python_gateway` 或 `java_gateway` 时才启动所选安装的 `ccmpython3`。它通过 `-host localhost -port P -batch pygateway -pygatewayport 0 -noexit` 加入当前服务，不要求 GUI 预装宏，不使用 GUI 自身的 Console 或任意现存网关。只从自建客户端的管道取得握手，核对私有配置目录和端口，读取后移除认证文件。控制通道、调试日志和结果不传递握手内容；业务代码及自行写入的输出仍由调用者负责。
 2. 同一用户、运行根和会话的 CLI／MCP 调用可交替复用。控制端从 Linux 本地套接字核对对端 UID、PID 和进程身份；工作进程核对会话世代、当前请求、指纹和控制端身份。每次派发前重新确认服务进程、STAR 版本、端口、Simulation key 和路径。GUI 另存导致路径不一致时拒绝本次代码，重新核实目标和绑定后再继续。
 3. 派发前持久登记，工作进程取得同一会话锁的副本后才能执行。调用者消失不会让另一个请求插队。`gateway_returned` 表示本次同步调用已结束，不是工作进程退出；会话保留最近请求及未决、已审阅的活动依据，普通历史活动可从请求目录的 `activity.json` 读取。传输中断不自动重发；即使工作进程已退出，也要检查批处理进程组，不能据此认定发给 STAR 的写入没发生。
-4. 外部会话空闲约 8 秒、自有后台空闲约 300 秒后开始释放专属网关，下次按需重建。改用独立客户端、重新探测已登记会话、显式保存或关闭时也先释放网关。释放不关闭原 GUI 或服务、不保存、不放弃未保存的改动。GUI 期间可能显示 `Batch Running`，部分操作暂时不可用；会话锁不能阻止人在 GUI 中修改目标。需要立即交还外部窗口时用 `close_session`。
+4. **空闲自动释放与显式即时释放**：外部 GUI 会话默认空闲 **5 秒**（此前为 8 秒）、自有后台默认空闲 **300 秒**后开始释放专属网关，下次按需重建；优先级为会话级 `open_session(..., gateway_idle_seconds=...)` > 环境变量 `STARBRIDGE_GUI_GATEWAY_IDLE_SECONDS` / `STARBRIDGE_OWNED_GATEWAY_IDLE_SECONDS` > 上述默认值（非正数、`NaN`、`inf` 均拒绝）。除空闲释放外，也可随时调用 `release_gateway(session_id)` 或在 `execute_macro` / `execute_recipe` 中传 `release_gateway=true` 立即释放网关并回收 JVM 内存，**不关闭原 GUI 或 STAR 服务、不保存、不放弃未保存改动**；空闲时重复调用保持幂等（`was_running=false`）。改用独立客户端、重新探测已登记会话、显式保存或关闭时也先释放网关。GUI 期间可能显示 `Batch Running`，部分操作暂时不可用；会话锁不能阻止人在 GUI 中修改目标。需要断开外部会话绑定时用 `close_session`。
 
 ## 任务结束时的资源说明
 

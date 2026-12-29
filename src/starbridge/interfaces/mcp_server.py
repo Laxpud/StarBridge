@@ -397,11 +397,14 @@ def list_recipes(recipe_id: StrictStr | None = None,
 def execute_recipe(session_id: StrictStr, request_id: StrictStr, recipe_id: StrictStr,
                    parameters: dict | None = None, expected_revision: StrictInt | None = None,
                    project_dir: StrictStr | None = None, timeout: StrictFloat = 180,
-                   result_view: StrictStr = 'compact') -> types.CallToolResult:
+                   result_view: StrictStr = 'compact', engine: StrictStr | None = None,
+                   release_gateway: StrictBool = False) -> types.CallToolResult:
     """执行明确选中的参数化方法，沿用宏的稳定请求标识和逐步凭据，不自动执行检索候选。
 
-    内置 ID 与参数来自 list_recipes。memory:ID 执行先前审阅的记忆方法，必须提供对应
-    expected_revision 和同一 project_dir 范围；未声明影响按 mutate 处理。
+    内置 ID 与参数来自 list_recipes；本机 2612 会话省略 engine 时自动优先选 python_gateway
+    （仅支持 Java 的配方自动选 java_gateway），其他版本默认 java_batch。
+    memory:ID 执行先前审阅的记忆方法（支持 Python 与 Java 配方），必须提供对应 expected_revision
+    和同一 project_dir 范围；未声明影响按 mutate 处理。release_gateway=true 可在网关执行后立即释放网关。
     网格/计算不显式保存或改变 AutoSave；已有自动保存默认在 preflight 拒绝，任务授权时
     才传 allow_existing_autosave=true。内置导出只创建新文件；记忆中的任意代码不受此保护。
     方法源码和参数不变时，相同 request_id 返回旧凭据。记忆修订或方法库改变后用
@@ -416,37 +419,24 @@ def execute_macro(session_id: StrictStr, request_id: StrictStr, steps: list[dict
                   declarations: StrictStr = '', intent: StrictStr = 'execute',
                   timeout: StrictFloat = 180,
                   working_directory: StrictStr | None = None,
-                  result_view: StrictStr = 'compact', engine: StrictStr = 'java_batch') -> types.CallToolResult:
-    """用 Java 或 Python 调用当前安装的 STAR API。只运行明确受信代码，不自动切换引擎。
+                  result_view: StrictStr = 'compact', engine: StrictStr | None = None,
+                  release_gateway: StrictBool = False) -> types.CallToolResult:
+    """用 Python 或 Java 调用当前安装的 STAR API。只运行明确受信代码，不自动切换引擎。
 
     steps 每项有 id/effect/scope，effect=read或mutate，导出/保存/计算均为mutate。
     仅不改算例仍不够声明read：用户宏创建诊断JSON/CSV等外部文件也须mutate，并用scope限定输出及不改动范围。
-    java_batch 默认执行 Java 方法体或完整宏。java_gateway 和 python_gateway 仅限本机已绑定 2612，
-    仅支持 code，工作目录固定为私有会话子目录。Python 由工作进程用该安装 Python 编译，提供 sim、
-    macro（StarMacro）、jvm、parameters（有限 JSON）、shared（请求内跨步字典）、result（本步 JSON
-    输出字典）和 bulk_doubles(java_array) 批量读取最多100万个有限 double；不支持 imports/declarations。
-    Python 结果嵌套最多64层；整份凭据的解析上限32 MiB，不等于 compact 的传输预算。网关只用于同步工作。
-    两种 Java 引擎的 code 方法体都能访问 sim/parameters/shared/result。
-    仅 java_batch 可混用 macro={entry_source,entry_class,sources?,classpath?}，
-    原样编译已有完整Java宏与明确helpers/JAR，在同一会话调用公开execute，不拆写私有方法或package。
-    完整宏不自动获得包装器参数/result；成功仅entrypoint_returned，未提供业务结果会明确标记。
-    可与普通回读步骤组合；来源/依赖字节纳入指纹，原文件变更后查询旧结果用get_execution。
-    working_directory作用于整个客户端；完整宏的resolvePath仍基于各自原文件目录。
-    不自动复制资源；支持JAR内资源；重名类、非空Manifest Class-Path和旧式JAR索引当前拒绝。
-    java_gateway 必须由安装 JDK 预编译，直接加载本次 class；java_batch 预编译后只让 STAR 编译薄启动，
-    仅旧批处理纯 code 缺 JDK 时可交 STAR 编译。预编译失败不回退。外部 javac 使用独立空 processorpath；
-    批处理使用空用户 classpath，cwd 存在 javac Plugin 服务描述符时拒绝；安装/配置/目录仍须可信。
-    运行期类/资源与SPI可使用该加载器，不保证嵌套STAR源码编译继承依赖或异步任务已结束。
-    imports 是不含 import/分号的类或通配名称，declarations 可定义字段、辅助方法与内部类。
-    身份检查通过后才初始化用户声明，execution.initialization 单独记录；任一步mutate则初始化
-    也按mutate声明，全read则初始化也声明只读。声明覆盖全部代码，不是自动检测。
-    result.execution.steps 保留完成、失败、未知和未开始项；completed 只证明步骤返回且结果可序列化，
-    不证明物理有效性或自动验证读取范围。代码有完整宏权限，effect 是声明而非沙箱。
-    request_id 须为稳定任务标识：重发同一内容只返回原凭据，变更内容或引擎须新标识。result.engine 标明引擎。
+    省略 engine（null）时，本机已绑定 2612 会话的纯 code 步骤（无完整 macro、working_directory、
+    imports 或 declarations）自动选用 python_gateway，其余情况默认 java_batch。
+    java_gateway 和 python_gateway 仅限本机已绑定 2612，仅支持 code，工作目录固定为私有会话子目录。
+    release_gateway=true 在网关请求完成后立即释放网关客户端并归还 GUI 控制权/内存，不关闭会话。
+    Python 由工作进程用该安装 Python 编译，提供 sim、macro（StarMacro）、jvm、parameters（有限 JSON）、
+    shared（请求内跨步字典）、result（本步 JSON 输出字典）和 bulk_doubles(java_array) 批量读取最多100万个
+    有限 double；不支持 imports/declarations。Python 结果嵌套最多64层；整份凭据解析上限32 MiB，网关仅支持同步工作。
+    两种 Java 引擎的 code 方法体都能访问 sim/parameters/shared/result；仅 java_batch 可混用完整 macro 源码与 JAR。
+    request_id 须为稳定任务标识：与解析后的有效 engine 及请求内容绑定，重发同一内容只返回原凭据，变更内容或引擎须新标识。
     超时或部分完成先 get_execution，不盲目重试。explore 仅标记探索，不授权试改或自动复制。
     result_view=compact 只对 steps[].result 使用合计16 KiB预算；超出的整项结果显式省略，
-    不裁剪步骤状态/错误。用 get_execution(result_view=full) 取正文，不重新执行。
-    完成时说明 session_state.resources 的驻留资源和关闭边界，不自动保存或丢弃。
+    用 get_execution(result_view=full) 取正文，不重新执行。完成时说明 session_state.resources。
     """
     return call('execute_macro', locals())
 
@@ -497,20 +487,32 @@ def open_session(input: StrictStr | None = None, star: StrictStr = 'starccm+',
                  release: StrictStr | None = None, port: StrictInt | None = None,
                  timeout: StrictFloat = 180, build: StrictStr | None = None,
                  project_dir: StrictStr | None = None, debug: StrictBool = False,
-                 create: StrictBool = False) -> types.CallToolResult:
+                 create: StrictBool = False,
+                 gateway_idle_seconds: StrictFloat | None = None) -> types.CallToolResult:
     """优先连接匹配的本机 STAR GUI／服务器，否则直接加载原算例启动自有后台服务。
 
     input 是算例绝对路径；不指定 input 时给已有服务的 port 和 project_dir，
     或 create=true 加 project_dir 从零创建空算例（不保存、不复用其他会话）。
     star为用户选定安装程序；release/build是可选预期，不符时拒绝。
+    gateway_idle_seconds 可选覆盖本会话 2612 网关空闲自动释放时长（默认外部 GUI 5 秒、自有后台 300 秒）。
     加载前须使用所选安装内JDK编译最小生命周期模板；包装脚本无法定位工具链时拒绝，不换安装或系统JDK。
     自动发现限于同用户、同安装且 /proc 可见的本机服务，初始请求核对版本与加载对象。
     多个会话加载相同文件时用 port 选择；未指定 port 且需要启动时自动分配空闲端口。
-    返回session_id与实际star_version；生命周期编译/身份成功不代表任意宏API已验证。
+    返回session_id、实际star_version与default_engine；生命周期编译/身份成功不代表任意宏API已验证。
     后续原样传回session_id；运行目录由服务管理，项目默认采用算例所在目录。
     不复制算例、不自动保存。debug=true 保留详细请求文件；外部会话关闭时只断开连接。
     """
     return call('open_session', locals())
+
+
+@server.tool(name='starbridge.release_gateway', annotations=WRITE)
+def release_gateway(session_id: StrictStr) -> types.CallToolResult:
+    """立即释放会话的 2612 常驻网关客户端并回收其内存，不关闭会话、自有服务或外部 GUI。
+
+    网关当前未运行时幂等返回 was_running=false、released=true；存在活动请求时返回 busy。
+    不清除既有 uncertain_request，后续调用可按需重新建立网关。
+    """
+    return call('release_gateway', locals())
 
 
 @server.tool(name='starbridge.session_status', annotations=READ)

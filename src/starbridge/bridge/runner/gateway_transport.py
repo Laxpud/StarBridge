@@ -6,6 +6,7 @@
 
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -20,6 +21,45 @@ import time
 from . import session_bridge as sessions
 from . import macro_execution
 from starbridge.core.session_store import session_version
+
+DEFAULT_GUI_GATEWAY_IDLE_SECONDS = 5.0
+DEFAULT_OWNED_GATEWAY_IDLE_SECONDS = 300.0
+GUI_IDLE_ENV = 'STARBRIDGE_GUI_GATEWAY_IDLE_SECONDS'
+OWNED_IDLE_ENV = 'STARBRIDGE_OWNED_GATEWAY_IDLE_SECONDS'
+
+
+def validate_gateway_idle_seconds(value, *, source='gateway_idle_seconds'):
+    """严格校验网关空闲释放秒数：必须为有限正数，拒绝 bool、NaN、inf 及非正值。"""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f'{source} must be a positive finite number')
+    seconds = float(value)
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise ValueError(f'{source} must be a positive finite number')
+    return seconds
+
+
+def resolve_gateway_idle_seconds(state):
+    """按 会话显式配置 > 环境变量 > 所有权默认值 顺序解析网关空闲释放时长。"""
+    configured = state.get('gateway_idle_seconds')
+    if configured is not None:
+        return validate_gateway_idle_seconds(configured, source='gateway_idle_seconds')
+    external = state.get('ownership') == 'external'
+    env_name = GUI_IDLE_ENV if external else OWNED_IDLE_ENV
+    raw = os.environ.get(env_name)
+    if raw is not None and raw != '':
+        try:
+            parsed = float(raw)
+        except ValueError as error:
+            raise ValueError(f'{env_name} must be a positive finite number') from error
+        return validate_gateway_idle_seconds(parsed, source=env_name)
+    return DEFAULT_GUI_GATEWAY_IDLE_SECONDS if external else DEFAULT_OWNED_GATEWAY_IDLE_SECONDS
+
+
+def worker_alive(state):
+    """判断会话记录的常驻网关工作进程当前是否仍以同一身份存活。"""
+    return _live(state.get('gateway_worker'))
 
 
 def address(directory, pid):
@@ -67,6 +107,7 @@ def _connect(directory, identity, timeout):
 
 def _start(directory, state, deadline):
     """仅用所选安装的解释器。启动器会清除 PYTHONPATH，-P 防止 cwd 中的同名文件遮蔽包。"""
+    resolve_gateway_idle_seconds(state)
     python = Path(state['star']).resolve().with_name('ccmpython3')
     if not os.access(python, os.X_OK):
         raise ValueError('Selected STAR installation has no executable ccmpython3')
