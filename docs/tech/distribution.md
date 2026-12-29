@@ -6,7 +6,7 @@
 
 ## 交付内容与启动过程
 
-Python 生产代码统一位于 `src/starbridge/`。构建出的 `starbridge-cfd` 包包含 Python 模块、按版本保存的 JSON 目录及 Java 宏资源；不包含 STAR、许可证、完整 Javadoc、用户算例或运行产物。源码根目录的旧脚本只负责转发到包内实现，不提供原顶层内部模块的导入别名。
+Python 生产代码统一位于 `src/starbridge/`。构建出的 `starbridge-cfd` 包包含 Python 模块及 4 个通用 Java 模板资源（`StarBridgeLifecycle`、`StarBridgeLaunch`、`StarBridgeProgram`、`GuiPresentation`）；不包含 STAR、许可证、完整 Javadoc、旧静态目录 JSON、用户算例或运行产物。源码根目录的兼容脚本只负责转发到包内实现，不提供原顶层内部模块的导入别名。
 
 插件复用同一份源码、Skill 和锁文件，各宿主只适配声明、启动及 Skill 发现。共享启动器依次定位插件根目录、按锁文件摘要选择用户目录环境、运行 `uv sync --frozen --no-dev --extra mcp --no-install-project`，再从插件的 `src/` 启动 `starbridge.mcp`。依赖环境可以复用，业务源码始终来自当前插件安装位置。
 

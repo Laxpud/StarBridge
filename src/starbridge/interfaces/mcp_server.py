@@ -108,7 +108,6 @@ service = Service()
 READ = types.ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 WRITE = types.ToolAnnotations(read_only_hint=False, destructive_hint=True,
                               idempotent_hint=False, open_world_hint=False)
-# 通用宏可访问外部文件或资源，不能沿用结构化接口的封闭范围提示。
 MACRO_WRITE = types.ToolAnnotations(read_only_hint=False, destructive_hint=True,
                                     idempotent_hint=False, open_world_hint=True)
 
@@ -165,7 +164,7 @@ def entry_rejection(message, path=None):
 
 
 async def invoke_method(entry, method, arguments):
-    """以原 schema 和 SDK 原签名校验参数，再调用一次旧业务包装器，保留 Strict/defaults。
+    """以原 schema 和 SDK 原签名校验参数，再调用一次业务包装器，保留 Strict/defaults。
 
     不能仅用 Service.call 替代 SDK 校验：JSON Schema 的 integer 可能接受 1.0，原
     StrictInt 不接受。公开 call_tool 不递归进入 middleware；同步业务仍由 SDK 在线程执行。
@@ -220,7 +219,7 @@ async def query(method: StrictStr, arguments: dict | None = None) -> types.CallT
 
 @server.tool(name='starbridge.execute', annotations=MACRO_WRITE)
 async def execute(method: StrictStr, arguments: dict | None = None) -> types.CallToolResult:
-    """调用明确选定的宏、生命周期、记忆写入或结构化修改方法，不根据关键词选择动作。
+    """调用明确选定的宏、生命周期或记忆写入方法，不根据关键词选择动作。
 
     使用展开取得的格式和已有授权范围；Java／Python 宏不是沙箱，即使声明只读也走此入口。
     原请求标识、逐步结果和恢复规则不变，失败或超时不自动重发。
@@ -230,28 +229,12 @@ async def execute(method: StrictStr, arguments: dict | None = None) -> types.Cal
 
 @server.tool(name='starbridge.get_contract', annotations=READ)
 def get_contract() -> types.CallToolResult:
-    """按需获取当前服务的完整调用契约；无需会话，不启动 STAR，也不是每次调用的前置步骤。
+    """按需获取当前服务的完整调用契约与执行引擎能力；无需会话，不启动 STAR，也不是每次调用的前置步骤。
 
-    result.usage 包含统一对象流程、locator schema、结果字段位置、
-    分页、保存重载及失败恢复规则；defaults 与 contract_scope 区分可覆盖默认值、当前上限和能力范围。
-    与 starbridge://contract 资源内容相同，供只支持工具
-    调用的客户端使用；属性的新值格式由 describe_object 的 write_contract 提供。
+    result.capabilities 包含生命周期、通用执行引擎与工作记忆说明；result.usage 包含流程、
+    结果字段位置、保存重载及失败恢复规则；与 starbridge://contract 资源内容相同。
     """
     return call('get_contract', {})
-
-
-@server.tool(name='starbridge.get_capabilities', annotations=READ)
-def get_capabilities(release: StrictStr | None = None, build: StrictStr | None = None) -> types.CallToolResult:
-    """查询当前注册的离线能力；版本取自用户指定安装或 discover_installations，不选择固定默认版本。
-
-    supported_versions、supported、catalog_supported只描述结构化目录，不表示本机安装或通用宏兼容。
-    未适配仍返回supported=false；session_lifecycle/generic_execution另列通用入口及编译/身份要求，顶层ok只表示查询完成。
-    仅给 release 时返回该 release 的登记 Build，不能据此认定实际安装匹配。
-    types 给出目录类型和 parent_type；runtime_discovery.supported 决定是否可用发现入口。
-    runtime_state=not_checked；读写实现、发现元数据和实测覆盖不可等同于当前实例可用。
-    需要新会话时再 open_session，已有可用会话可直接沿用；完整调用格式可用 get_contract 取得。
-    """
-    return call('get_capabilities', locals())
 
 
 @server.tool(name='starbridge.discover_installations', annotations=READ)
@@ -262,9 +245,9 @@ def discover_installations(star: StrictStr | None = None, search_roots: list[Str
     给 star 时只执行该程序的 -version；否则检查 PATH 的 starccm+ 与安装根目录，
     默认根为 /opt/Siemens 和 /opt/siemens，可用 search_roots 替换，空数组表示只查 PATH。
     当前实现最多探测 20 个不同调用路径；这些路径和预算不是用户安装位置或数量的限制。
-    result.installations[] 含 executable、实际 version、适配标志、Javadoc 路径及探测错误。
-    未适配版本也原样报告；没有命中或预算截断不表示整机未安装。安装支持不证明许可证可用。
-    按用户任务选择程序；仅选用结构化接口时再查 get_capabilities。多个版本无法确定时询问用户，不自动换版本。
+    result.installations[] 含 executable、实际 version、gateway_available、Javadoc 路径及探测错误。
+    没有命中或预算截断不表示整机未安装。安装存在不证明许可证可用。
+    按用户任务选择程序传给 open_session；多个版本无法确定时询问用户，不自动换版本。
     """
     return call('discover_installations', locals())
 
@@ -273,7 +256,7 @@ def discover_installations(star: StrictStr | None = None, search_roots: list[Str
 def search_api(query: StrictStr, installation: StrictStr | None = None,
                session_id: StrictStr | None = None, kind: StrictStr = 'all',
                offset: StrictInt = 0, limit: StrictInt = 20) -> types.CallToolResult:
-    """按实际安装的官方索引搜索类和成员，不连接 STAR，不受结构化适配名单限制。
+    """按实际安装的官方索引搜索类和成员，不连接 STAR。
 
     installation 与 session_id 二选一；关键词按空白分词且全部匹配，可组合类名和方法名。
     只搜索索引标签，不全文检索文档或外部宏库。read_status/coverage 区分缺失索引和空命中。
@@ -334,72 +317,6 @@ def read_guide(topic: StrictStr, installation: StrictStr | None = None,
     单主题输入上限2MiB，结果32KiB，必要时缩短正文窗口，不静默丢来源或错误。图片只保留替代文字。
     """
     return call('read_guide', locals())
-
-
-@server.tool(name='starbridge.find_objects', annotations=READ)
-def find_objects(session_id: StrictStr, type_id: StrictStr, name: StrictStr | None = None,
-                 parent_id: StrictStr | None = None, offset: StrictInt = 0,
-                 limit: StrictInt = 100, timeout: StrictFloat = 180) -> types.CallToolResult:
-    """按目录类型查找真实对象；返回 result.objects[] 的 object_id 与稳定 locator。
-
-    子类型用父对象查找结果的 parent_id。名称精确匹配，分页用 next_offset。
-    引用用于统一 describe_object/read_properties/modify_property；跨会话须 relocate_object。
-    """
-    return call('find_objects', locals())
-
-
-@server.tool(name='starbridge.describe_object', annotations=READ)
-def describe_object(session_id: StrictStr, object_id: StrictStr | None = None,
-                    property_ids: list[StrictStr] | None = None, cursor: StrictStr | None = None,
-                    limit: StrictInt = 100, scope: StrictStr = 'simulation',
-                    timeout: StrictFloat = 180) -> types.CallToolResult:
-    """描述查找或浏览所得对象，统一返回 result.properties[id]，不读取全部当前值。
-
-    属性给出 write_enabled/write_contract；operations[id] 给出已适配结构操作。
-    支持标志不证明实例或新值可写；写前读取完整 value 用作 expected。
-    省略 object_id 只表示运行时树根。翻页保持 object_id/scope；property_ids 可省略沿用。
-    检查 inspection_complete、state、errors 和 next_cursor；描述分页不消除底层缺口。
-    """
-    return call('describe_object', locals())
-
-
-@server.tool(name='starbridge.read_properties', annotations=READ)
-def read_properties(session_id: StrictStr, object_id: StrictStr, property_ids: list[StrictStr],
-                    timeout: StrictFloat = 180) -> types.CallToolResult:
-    """读取显式选择的属性，目录对象和树节点使用相同参数与 result.properties[id]。
-
-    只消费 status=ok 的 value；检查 inspection_complete 和逐属性错误。
-    relation/range 各有独立状态；不支持范围读取不代表没有限制。
-    expected 必须原样复制完整 value；已有有效引用与属性契约可直接复用。
-    """
-    return call('read_properties', locals())
-
-
-@server.tool(name='starbridge.modify_property', annotations=WRITE)
-def modify_property(session_id: StrictStr, object_id: StrictStr, property_id: StrictStr,
-                    expected: Any, value: Any, timeout: StrictFloat = 180,
-                    audit: StrictBool = False) -> types.CallToolResult:
-    """按当前 write_contract 修改单个属性，只改变内存，不自动保存或重试。
-
-    expected 使用 read_properties 的完整 value；value 可为契约允许的标量、数组或对象。
-    新关联使用 find_objects 返回的 {object_id: ...}，不构造 Java 引用或目录 target。
-    result.before/properties 为前后属性结果，setter_attempts 记录尝试；audit=true 附快照与 Diff。
-    uncertain 时查询状态并只读核对，不重试、回滚或保存。
-    """
-    return call('modify_property', locals())
-
-
-@server.tool(name='starbridge.execute_operation', annotations=WRITE)
-def execute_operation(session_id: StrictStr, object_id: StrictStr, operation_id: StrictStr,
-                      expected: Any, arguments: dict, timeout: StrictFloat = 180,
-                      audit: StrictBool = False) -> types.CallToolResult:
-    """执行 describe_object.operations 中已适配的结构操作，不把方法切换当成普通赋值。
-
-    expected 从 state_property 指定的属性读取；arguments.method 取可用的 method_choices.id。
-    result.before/properties 返回前后属性结果；实例和关联条件由执行器重新核对。
-    仅适用于 find_objects 返回的目录对象；不会自动保存或重试。
-    """
-    return call('execute_operation', locals())
 
 
 @server.tool(name='starbridge.search_memory', annotations=READ)
@@ -484,9 +401,7 @@ def execute_recipe(session_id: StrictStr, request_id: StrictStr, recipe_id: Stri
     """执行明确选中的参数化方法，沿用宏的稳定请求标识和逐步凭据，不自动执行检索候选。
 
     内置 ID 与参数来自 list_recipes。memory:ID 执行先前审阅的记忆方法，必须提供对应
-    expected_revision 和同一 project_dir 范围；未声明影响按 mutate 处理。契约中的
-    object_reference 参数传 {object_id:当前ID}，会在用户步骤前解析为当前 STAR 对象；
-    支持嵌套对象/数组，不复用跨会话旧引用，普通 JSON 字段不会自动转换。
+    expected_revision 和同一 project_dir 范围；未声明影响按 mutate 处理。
     网格/计算不显式保存或改变 AutoSave；已有自动保存默认在 preflight 拒绝，任务授权时
     才传 allow_existing_autosave=true。内置导出只创建新文件；记忆中的任意代码不受此保护。
     方法源码和参数不变时，相同 request_id 返回旧凭据。记忆修订或方法库改变后用
@@ -500,7 +415,6 @@ def execute_macro(session_id: StrictStr, request_id: StrictStr, steps: list[dict
                   parameters: dict | None = None, imports: list[StrictStr] | None = None,
                   declarations: StrictStr = '', intent: StrictStr = 'execute',
                   timeout: StrictFloat = 180,
-                  object_parameters: list[StrictStr] | None = None,
                   working_directory: StrictStr | None = None,
                   result_view: StrictStr = 'compact', engine: StrictStr = 'java_batch') -> types.CallToolResult:
     """用 Java 或 Python 调用当前安装的 STAR API。只运行明确受信代码，不自动切换引擎。
@@ -510,7 +424,7 @@ def execute_macro(session_id: StrictStr, request_id: StrictStr, steps: list[dict
     java_batch 默认执行 Java 方法体或完整宏。java_gateway 和 python_gateway 仅限本机已绑定 2612，
     仅支持 code，工作目录固定为私有会话子目录。Python 由工作进程用该安装 Python 编译，提供 sim、
     macro（StarMacro）、jvm、parameters（有限 JSON）、shared（请求内跨步字典）、result（本步 JSON
-    输出字典）和 bulk_doubles(java_array) 批量读取最多100万个有限 double；不支持 object_parameters/imports/declarations。
+    输出字典）和 bulk_doubles(java_array) 批量读取最多100万个有限 double；不支持 imports/declarations。
     Python 结果嵌套最多64层；整份凭据的解析上限32 MiB，不等于 compact 的传输预算。网关只用于同步工作。
     两种 Java 引擎的 code 方法体都能访问 sim/parameters/shared/result。
     仅 java_batch 可混用 macro={entry_source,entry_class,sources?,classpath?}，
@@ -523,10 +437,8 @@ def execute_macro(session_id: StrictStr, request_id: StrictStr, steps: list[dict
     仅旧批处理纯 code 缺 JDK 时可交 STAR 编译。预编译失败不回退。外部 javac 使用独立空 processorpath；
     批处理使用空用户 classpath，cwd 存在 javac Plugin 服务描述符时拒绝；安装/配置/目录仍须可信。
     运行期类/资源与SPI可使用该加载器，不保证嵌套STAR源码编译继承依赖或异步任务已结束。
-    两种 Java 引擎用 object_parameters 显式列出需绑定的参数名；其中精确的 {object_id:当前ID}（含嵌套数组）
-    在全部步骤前替换为 STAR 对象，其他参数仍为 JSON。绑定失败拒绝整个请求，不执行用户步骤。
     imports 是不含 import/分号的类或通配名称，declarations 可定义字段、辅助方法与内部类。
-    身份与全部绑定通过后才初始化用户声明，execution.initialization 单独记录；任一步mutate则初始化
+    身份检查通过后才初始化用户声明，execution.initialization 单独记录；任一步mutate则初始化
     也按mutate声明，全read则初始化也声明只读。声明覆盖全部代码，不是自动检测。
     result.execution.steps 保留完成、失败、未知和未开始项；completed 只证明步骤返回且结果可序列化，
     不证明物理有效性或自动验证读取范围。代码有完整宏权限，effect 是声明而非沙箱。
@@ -580,51 +492,6 @@ def reconcile_execution(session_id: StrictStr, request_id: StrictStr,
     return call('reconcile_execution', locals())
 
 
-@server.tool(name='starbridge.inspect_session', annotations=READ)
-def inspect_session(session_id: StrictStr, timeout: StrictFloat = 180) -> types.CallToolResult:
-    """按需读取已适配 Inspector 快照范围；不是全算例导出，也不是普通赋值前提。"""
-    return call('inspect_session', locals())
-
-
-@server.tool(name='starbridge.browse_tree', annotations=READ)
-def browse_tree(session_id: StrictStr, object_id: StrictStr | None = None,
-                cursor: StrictStr | None = None, offset: StrictInt = 0, limit: StrictInt = 100,
-                scope: StrictStr = 'simulation', max_nodes: StrictInt = 2000,
-                timeout: StrictFloat = 180) -> types.CallToolResult:
-    """展开实际树的一层，返回 result.object 与 objects[]，不读取属性值。
-
-    仅在 runtime_discovery.supported=true 时可用；省略 object_id 从根开始。
-    后续展开沿用树结果的 object_id，目录查找不提供树关系。代理 object_id 为空。
-    翻页用 next_cursor，检查 errors/truncations，不将一次展开当成全树覆盖。
-    """
-    return call('browse_tree', locals())
-
-
-@server.tool(name='starbridge.search_settings', annotations=READ)
-def search_settings(session_id: StrictStr, query: StrictStr, expand: StrictBool = False,
-                    max_nodes: StrictInt = 100, max_depth: StrictInt = 4,
-                    scope: StrictStr = 'simulation', timeout: StrictFloat = 180,
-                    limit: StrictInt = 100, cursor: StrictStr | None = None) -> types.CallToolResult:
-    """搜索缓存元数据；result.matches[].object/property 用于统一描述和读取。
-
-    需要新发现才显式 expand=true；覆盖受节点、深度和时间预算限制。
-    空命中不证明目标不存在。检查 coverage、errors/truncations 和分页。
-    翻页保持 query/scope 并设 expand=false；缓存变化可使游标失效。
-    """
-    return call('search_settings', locals())
-
-
-@server.tool(name='starbridge.relocate_object', annotations=READ)
-def relocate_object(session_id: StrictStr, locator: dict,
-                    timeout: StrictFloat = 180) -> types.CallToolResult:
-    """按对象结果的 locator 在当前会话重新定位，返回 result.object.object_id。
-
-    locator 原样传入，内部按来源使用目录路径或树路径；不接受旧引用代替定位。
-    同名歧义拒绝；重定位不证明仍是原 Java 实例，须重新描述读取。
-    """
-    return call('relocate_object', locals())
-
-
 @server.tool(name='starbridge.open_session', annotations=WRITE)
 def open_session(input: StrictStr | None = None, star: StrictStr = 'starccm+',
                  release: StrictStr | None = None, port: StrictInt | None = None,
@@ -635,11 +502,11 @@ def open_session(input: StrictStr | None = None, star: StrictStr = 'starccm+',
 
     input 是算例绝对路径；不指定 input 时给已有服务的 port 和 project_dir，
     或 create=true 加 project_dir 从零创建空算例（不保存、不复用其他会话）。
-    star为用户选定安装程序；release/build是可选预期，不符时拒绝。未登记版本可尝试通用预编译和身份握手，目录/发现仍不支持。
+    star为用户选定安装程序；release/build是可选预期，不符时拒绝。
     加载前须使用所选安装内JDK编译最小生命周期模板；包装脚本无法定位工具链时拒绝，不换安装或系统JDK。
     自动发现限于同用户、同安装且 /proc 可见的本机服务，初始请求核对版本与加载对象。
     多个会话加载相同文件时用 port 选择；未指定 port 且需要启动时自动分配空闲端口。
-    返回session_id、实际star_version及可为空的catalog_target；生命周期编译/身份成功不代表任意宏API已验证。
+    返回session_id与实际star_version；生命周期编译/身份成功不代表任意宏API已验证。
     后续原样传回session_id；运行目录由服务管理，项目默认采用算例所在目录。
     不复制算例、不自动保存。debug=true 保留详细请求文件；外部会话关闭时只断开连接。
     """
@@ -682,14 +549,8 @@ def close_session(session_id: StrictStr, discard: StrictBool = False,
 
 @server.resource('starbridge://contract', mime_type='application/json')
 def service_contract() -> str:
-    """按需读取当前调用流程、默认值、嵌套 schema、返回字段和恢复约定；也可调用 get_contract，无需算例。"""
+    """按需读取当前调用流程、能力说明、默认值、返回字段和恢复约定；也可调用 get_contract，无需算例。"""
     return json.dumps(contract(), ensure_ascii=False, allow_nan=False)
-
-
-@server.resource('starbridge://catalog/{release}', mime_type='application/json')
-def catalog_capabilities(release: str) -> str:
-    """读取版本目录能力；与 get_capabilities 同源，未适配版本返回 supported=false，目录损坏报错。"""
-    return json.dumps(service.get_capabilities(release), ensure_ascii=False, allow_nan=False)
 
 
 if __name__ == '__main__':

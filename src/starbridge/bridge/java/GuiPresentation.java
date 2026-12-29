@@ -51,19 +51,15 @@ public final class GuiPresentation {
         boolean complete = true;
         for (int index = 0; index < targets.size(); index++) {
             Map<?,?> request = (Map<?,?>)targets.get(index);
-            ClientServerObject target = (ClientServerObject)request.get("object");
-            Map<String,Object> item = fields("target_index", index, "java_class", target.getClass().getName());
+            Map<String,Object> item = fields("target_index", index);
             try {
-                if (target.getServer() != simulation.getServer())
-                    throw new IllegalArgumentException("GUI target belongs to another server connection");
-                if (target instanceof NamedObject named) item.put("name", named.getPresentationName());
-                StarBeanNode node = target == simulation ? root : StarBeanNode.getNode(root, target);
-                if (node == null) {
-                    item.putAll(fields("status", "unavailable", "reason", "No official GUI node was returned"));
-                } else {
-                    List<?> childPath = request.get("child_path") instanceof List<?> path ? path : List.of();
-                    node = selectChild(node, childPath, limit, item);
-                    if (node != null) locate(root, node, request, includeProperties, includeActions, limit, item);
+                List<?> childPath = request.get("child_path") instanceof List<?> path ? path : List.of();
+                StarBeanNode node = selectChild(root, childPath, limit, item);
+                if (node != null) {
+                    Object bean = node.getObject();
+                    if (bean != null) item.put("java_class", bean.getClass().getName());
+                    if (bean instanceof NamedObject named) item.put("name", named.getPresentationName());
+                    locate(root, node, request, includeProperties, includeActions, limit, item);
                 }
             } catch (Exception | LinkageError | java.awt.AWTError failure) {
                 item.putAll(fields("status", "error", "error", error(failure)));
@@ -79,11 +75,18 @@ public final class GuiPresentation {
                 "targets", items);
     }
 
-    /** 虚拟分组按当前节点的直接 GUI 子项定位；同类多项须再给当前名称，不使用旧序号猜目标。 */
+    /** 从根节点按直接 GUI 子项的 java_class 与/或当前显示名称逐层定位，不使用旧序号猜目标。 */
     private static StarBeanNode selectChild(StarBeanNode parent, List<?> selectors, int limit,
             Map<String,Object> result) {
         for (int depth = 0; depth < selectors.size(); depth++) {
             Map<?,?> selector = (Map<?,?>)selectors.get(depth);
+            boolean hasClass = selector.containsKey("java_class");
+            boolean hasName = selector.containsKey("name");
+            if (!hasClass && !hasName) {
+                result.putAll(fields("status", "error",
+                        "reason", "GUI child selector requires java_class or name", "child_depth", depth));
+                return null;
+            }
             Node[] children = parent.getChildren().getNodes(true);
             if (children.length > limit) {
                 result.putAll(fields("status", "partial", "reason", "GUI child selection exceeds the item budget",
@@ -93,8 +96,8 @@ public final class GuiPresentation {
             List<StarBeanNode> matches = new ArrayList<>();
             for (Node child : children) {
                 if (!(child instanceof StarBeanNode bean) || bean.getObject() == null) continue;
-                if (!bean.getObject().getClass().getName().equals(selector.get("java_class"))) continue;
-                if (selector.containsKey("name") && !child.getDisplayName().equals(selector.get("name"))) continue;
+                if (hasClass && !bean.getObject().getClass().getName().equals(selector.get("java_class"))) continue;
+                if (hasName && !child.getDisplayName().equals(selector.get("name"))) continue;
                 matches.add(bean);
             }
             if (matches.size() != 1) {

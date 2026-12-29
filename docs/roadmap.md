@@ -22,7 +22,7 @@
 
 ## 当前里程碑
 
-[按最新需求重构AI宏工作流](<../TODO.md>)：本轮聚焦本机 2612 统一会话网关与连续操作；下一阶段已制定[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)（待执行，尚未改动源码）。任务详情只在 TODO 维护；下列旧候选不自动成为下一阶段承诺。
+[按最新需求重构AI宏工作流](<../TODO.md>)：本轮聚焦本机 2612 统一会话网关与架构瘦身；[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)已完成 Phase 0（旧结构化层移除与工具面收敛），Phase 1–2 待执行。任务详情只在 TODO 维护；下列旧候选不自动成为下一阶段承诺。
 
 ## Backlog
 
@@ -51,9 +51,9 @@ Skills 按已有能力分批推进：只读审查使用发现和读取能力，�
 <a id="目录覆盖扩展与版本演进"></a>
 <a id="覆盖范围与版本验证"></a>
 
-### 待扩展能力与版本（计划取消）
+### 待扩展能力与版本（已取消）
 
-状态：按[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)（待执行，尚未改动源码），旧静态目录与运行时发现层的扩展方向已计划取消，并在 Phase 0 从主干移除（完整旧实现已在 `main` `7eaea1a` 打本地留档标签 `archive/structured-catalog`）。以下保留原候选范围说明作为取消前记录，不再继续逐项扩展。
+状态：按[2612 统一网关与架构瘦身计划](<plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)，旧静态目录与运行时发现层的扩展方向已取消，对应代码、9.4 MiB 静态 JSON 与 10 个结构化方法已在 Phase 0 从主干移除（完整旧实现留档于本地标签 `archive/structured-catalog`）。以下保留原候选范围说明作为取消前记录，不再继续逐项扩展。
 
 | 范围 | 待扩展内容 |
 |---|---|
@@ -63,7 +63,7 @@ Skills 按已有能力分批推进：只读审查使用发现和读取能力，�
 | Simulation Operations | 块关系读取、块修改及结构操作 |
 | 其他算例内设置 | 几何、表格、报告、监视器、场景等缺失值类型、查询谓词和操作语义 |
 
-已有能力及限制统一见[运行时发现](tech/runtime-discovery.md)、[目录修改](tech/catalog-modifier.md)和[版本说明](tech/catalog-versions.md)。新增类型和版本按实际缺口安排，当前简化工作不自动扩大支持范围。
+旧归档说明见[运行时发现](archive/runtime-discovery.md)、[目录修改](archive/catalog-modifier.md)和[版本说明](archive/catalog-versions.md)。
 
 ### Python 包与 Registry 发布
 

@@ -1,6 +1,6 @@
 # STAR 版本选择与目录维护
 
-[返回项目入口](../README.cn.md) · [技术文档](index.md) · [当前架构](architecture.md) · [目录工具](catalog.md) · [文件入口](bridge-file.md) · [后台会话](bridge-session.md)
+[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [目录工具](catalog.md) · [文件入口](bridge-file.md) · [后台会话](../tech/bridge-session.md)
 
 StarBridge 的结构化目录按精确产品版本和 Build 选择。当前随附 `2602 / 21.02.007` 与 `2510 / 20.06.007`；两者分别保存从对应安装生成的候选 API、人工调用映射、兼容快照布局和语义说明。相同 release 的其他 Build、未登记版本及混合版本的结构化计划均拒绝，不自动回退。通用生命周期与 Java 宏不以目录登记为前提，但仍须实际版本检测、所选安装 JDK 预编译及运行时身份检查；通用入口存在不表示未知版本已验证。
 
@@ -28,8 +28,8 @@ python3 bridge/runner/session_bridge.py start example-2510.sim \
 
 本地计划错配在输出目录或会话活动标记写入前拒绝，现有会话保持原状态。Java 还会在实际调用前核对正在运行的 server，选择正确目录不能代替 server 检查。`status` 与 `stop --discard` 不依赖目录加载，使目录不可用时仍能查询和清理本工具创建的服务。目录选择不会转换 `.sim` 文件格式，也不保证较旧 STAR 能打开较新版本保存的文件。
 
-[MCP 与共享 JSON CLI](<mcp.md>) 和会话 CLI 均实际检测安装，区别于文件 CLI 的固定 release 默认值。先从用户要求或 `discover_installations` 的实际探测选择程序；`open_session` 从所选程序的 `-version` 取得版本，显式 `release/build` 仅作为预期核对。无法检测、预期不符或所选安装 JDK／库无法明确定位时在加载前拒绝；不切换安装，不用系统 JDK 代替。未登记版本只允许尝试独立最小生命周期模板的预编译与 server 握手，后续宏仍逐请求编译。`get_capabilities()` 的 `supported`、`catalog_supported` 和 `supported_versions` 只描述结构化目录；`session_lifecycle`、`generic_execution` 与 `runtime_discovery` 分别报告通用前提和发现门槛。未知版本的目录／发现支持仍为 false；静态编译与身份成功不代表全部 API 或任务行为已验证。具体范围和代表性验证见 [MCP 验证范围](<mcp.md#验证范围>)。
+[MCP 与共享 JSON CLI](<../tech/mcp.md>) 和会话 CLI 均实际检测安装，区别于文件 CLI 的固定 release 默认值。先从用户要求或 `discover_installations` 的实际探测选择程序；`open_session` 从所选程序的 `-version` 取得版本，显式 `release/build` 仅作为预期核对。无法检测、预期不符或所选安装 JDK／库无法明确定位时在加载前拒绝；不切换安装，不用系统 JDK 代替。未登记版本只允许尝试独立最小生命周期模板的预编译与 server 握手，后续宏仍逐请求编译。`get_capabilities()` 的 `supported`、`catalog_supported` 和 `supported_versions` 只描述结构化目录；`session_lifecycle`、`generic_execution` 与 `runtime_discovery` 分别报告通用前提和发现门槛。未知版本的目录／发现支持仍为 false；静态编译与身份成功不代表全部 API 或任务行为已验证。具体范围和代表性验证见 [MCP 验证范围](<../tech/mcp.md#验证范围>)。
 
 ## 版本材料与覆盖
 
-既有验证结果与复现材料见[验证记录](../evidence/catalog-versions.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](../evidence/catalog-versions.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。

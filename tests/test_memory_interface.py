@@ -120,7 +120,7 @@ class MemoryInterfaceTests(unittest.IsolatedAsyncioTestCase):
         memory.record_memory(method)
         service = Service()
         result = {'execution': {'status': 'completed', 'steps': [{'id': 'recipe', 'status': 'completed', 'result': {}}]}}
-        with patch.object(service, '_execute_bound_macro', return_value=result) as execute:
+        with patch.object(service, '_execute_macro_request', return_value=result) as execute:
             with patch.object(memory, '_get_evidence', side_effect=AssertionError('Evidence should not be read')):
                 value = service.execute_recipe('current-session', 'current-request', 'memory:interface-method',
                                                parameters={'name': 'current'}, expected_revision=1)

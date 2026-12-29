@@ -28,9 +28,9 @@
 
 ## 读取、修改或执行一组明确操作
 
-**准备：**明确当前对象、单位/坐标系、允许的操作与输出范围；优先复用已有可靠代码。连续体、模型、材料等宽范围设置读取，先组织一个或少量有界宏，不先逐节点浏览再用宏补漏。结构化接口用于少量定位或已知属性；需要依据新信息判断时保留分轮，不为了合并而扩大范围。
+**准备：**明确当前对象、单位/坐标系、允许的操作与输出范围；优先复用已有可靠代码。连续体、模型、材料等设置读取，组织一个或少量有界宏集中完成；需要依据新信息判断时保留分轮，不为了合并而扩大范围。
 
-已有方法可先用 `list_recipes()` 取得短索引，再用 `list_recipes(recipe_id="solver.status", include_source=true)` 读取选中方法的参数、依据及原始 `source.steps/imports/declarations`。原样执行用 `execute_recipe` 保留参数校验；修改或组合源码后用 `execute_macro`，注意 helper、步骤名和 `shared` 冲突，参数契约不是本次绑定值。已有完整Java宏继续通过 `macro.entry_source/entry_class` 原样复用；不需要将每个业务功能封装成新的工具。
+已有方法可先用 `list_recipes()` 取得短索引，再用 `list_recipes(recipe_id="solver.status", include_source=true)` 读取选中方法的参数、依据及原始 `source.steps/imports/declarations`。原样执行用 `execute_recipe` 保留参数校验；修改或组合源码后用 `execute_macro`，注意 helper、步骤名和 `shared` 冲突，参数契约不是本次绑定值。已有完整 Java 宏继续通过 `macro.entry_source/entry_class` 原样复用；不需要将每个业务功能封装成新的工具。
 
 **操作：**通过`starbridge.execute`调用`execute_macro`，把相关读取、条件判断、修改和回读组织为步骤。现成方法适用时可调用`execute_recipe`，但方法列表不是能力上限。完整宏可原样附带显式辅助源码/JAR；当前纯code没有顶层依赖参数，详见[完整宏用法](<tech/generic-execution.md#原样复用完整宏与辅助源码>)。
 
@@ -86,7 +86,7 @@ JSON CLI 只传内层 `arguments` 对象。相同请求标识只返回原凭据�
 
 写记忆前还须检查知识、代码、参数、证据和引用中的敏感信息，不保存认证值、个人隐私或未经授权的项目机密。优先省略或参数化；确需项目敏感内容先确认保存及入库范围，不为此读取更多材料或运行算例。入口会拒绝常见明显认证值且不在错误中回显，但不能替代项目机密判断，也不能控制宿主记录原始工具参数；详见[写前敏感信息约束](<tech/generic-execution.md#写前敏感信息约束>)。
 
-需要向用户说明位置时，使用`objects.gui_locations`现成方法取得标准树路径和必要标签；注明观察范围，不冒充另一窗口的选中状态、布局或已刷新缓存。
+需要向用户说明位置时，可使用 `objects.gui_locations` 现成方法，从当前 `Simulation` 根节点按可选 `child_path`（`java_class` / `name`）和 `property_name` 取得标准树路径、属性栏及首层菜单标签；注明观察范围，不冒充另一窗口的选中状态、布局或已刷新缓存。
 
 任务完成时同时报告会话结果的 `resources`，或宏结果中的 `session_state.resources`：服务器是否仍保留、身份匹配的登记进程RSS、最近记录的dirty/活动状态，以及保留原因与关闭边界。内存只是本机非原子观测，未登记进程不在统计内；该摘要不新建STAR客户端，不证明文件未变，也不授权清理。
 

@@ -49,15 +49,6 @@ public class StarBridgeProgram extends StarMacro {
                 checkpoint("rejected", before, execution);
                 return;
             }
-            // 对象参数是当前会话的受信引用；全部解析成功后才允许用户初始化或步骤开始。
-            try {
-                __OBJECT_BINDING_SETUP__
-            } catch (Exception error) {
-                execution.put("status", "rejected");
-                execution.put("reason", diagnostic("Object parameter binding failed: " + error));
-                checkpoint("rejected", before, execution);
-                return;
-            }
             // 2. 先持久记录初始化已开始，再首次主动使用 Payload。加载／链接可能更早发生，
             // 但初始化外层类不会初始化静态嵌套类；下面的 new 才触发 Payload 静态块、字段和实例块。
             // effect 沿用整个请求的声明：任一步 mutate 则初始化也按 mutate；不是副作用分析或沙箱。
@@ -125,20 +116,6 @@ public class StarBridgeProgram extends StarMacro {
             // 无法写入最终凭据时让控制端保留未知结果；不会为了补结果再次执行步骤。
             throw new RuntimeException("StarBridge program did not produce a final receipt", error);
         }
-    }
-
-    /** 只替换已声明位置的 {object_id} 包装；其他 JSON 参数和持久请求原文保持不变。 */
-    @SuppressWarnings("unchecked")
-    private void bindParameter(List<?> path, Object value) {
-        Object container = parameters;
-        for (int index = 0; index < path.size() - 1; index++) {
-            Object key = path.get(index);
-            container = key instanceof String ? ((Map<?, ?>) container).get(key)
-                    : ((List<?>) container).get(((Number) key).intValue());
-        }
-        Object key = path.get(path.size() - 1);
-        if (key instanceof String) ((Map<String, Object>) container).put((String) key, value);
-        else ((List<Object>) container).set(((Number) key).intValue(), value);
     }
 
     /**

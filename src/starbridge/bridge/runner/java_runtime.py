@@ -1,9 +1,9 @@
-"""复用安装相关 Java 辅助类；每次请求只生成携带本次参数的小型入口宏。"""
+"""提供安装内 JDK 定位、javac 编译隔离与 JSON 到 Java 字面量转换。"""
 
 from functools import lru_cache
 import fcntl
-import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,6 +14,31 @@ from starbridge.core.session_store import runtime_root
 
 # 编译缓存必须包含隔离策略；旧的仅使用 -proc:none 的产物不能冒充已隔绝 classpath 插件。
 _JAVAC_ISOLATION_POLICY = 'private_empty_processorpath_v1'
+
+
+def java_literal(value):
+    """将已解析 JSON 转成显式 Java 容器字面量；字符串转义后才进入宏源码。"""
+    if value is None:
+        return 'null'
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=True)
+    if isinstance(value, int):
+        if not -(2 ** 63) <= value < 2 ** 63:
+            raise ValueError('Request integers must fit in a signed 64-bit value')
+        return 'Long.valueOf(' + json.dumps(str(value)) + ')'
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError('Request numbers must be finite')
+        return 'Double.valueOf(' + json.dumps(str(value)) + ')'
+    if isinstance(value, list):
+        # 显式 Object[] 防止单个 null 被 Java 解释为整个 varargs 数组，确保 [null] 仍是一项列表。
+        return 'java.util.Arrays.asList(new Object[]{' + ','.join(java_literal(v) for v in value) + '})'
+    if isinstance(value, dict):
+        pairs = [java_literal(item) for pair in value.items() for item in pair]
+        return 'fields(' + ','.join(pairs) + ')'
+    raise ValueError(f'Unsupported request value type: {type(value).__name__}')
 
 
 @lru_cache(maxsize=8)
@@ -54,48 +79,8 @@ def _run_javac(compiler, arguments, directory, timeout, *, env=None):
                               capture_output=True, text=True, timeout=timeout, env=env)
 
 
-def compile_runtime(star, timeout=90, cache_root=None):
-    """按安装路径和辅助类源码编译一次；返回宏 classpath 和内联回退所需源码。
-
-    安装外包装脚本无法定位编译环境时，保持原有 STAR 自行编译的方式。
-    编译失败明确报错，不把失败缓存成可用结果；不同请求共用完整的原子发布目录。
-    """
-    sources = Path(__file__).resolve().parents[1] / 'java'
-    texts = {name: source_text(sources / name) for name in ('CatalogRuntime.java', 'DiscoveryRuntime.java')}
-    executable = shutil.which(star)
-    installation = _installation(str(Path(executable).resolve())) if executable else None
-    if installation is None:
-        inline = '\n'.join(text.replace('public class ', 'class ', 1) for text in texts.values())
-        return None, inline
-    root, compiler, jars = installation
-    key = hashlib.sha256(json.dumps([str(root), texts, _JAVAC_ISOLATION_POLICY], sort_keys=True).encode()).hexdigest()
-    cache = cache_root if cache_root is not None else runtime_root() / 'cache' / 'java'
-    cache.mkdir(parents=True, exist_ok=True)
-    destination = cache / key
-    with (cache / (key + '.lock')).open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        marker = destination / 'ready.json'
-        if marker.is_file():
-            marker.touch()
-            return destination, ''
-        with tempfile.TemporaryDirectory(prefix=key + '-', dir=cache) as temporary:
-            build = Path(temporary)
-            for name, text in texts.items():
-                (build / name).write_text(text)
-            compiled = _run_javac(compiler, ['-cp', ':'.join(map(str, jars)),
-                '-d', str(build), *(str(build / name) for name in texts)], build, timeout)
-            if compiled.returncode:
-                raise RuntimeError('STAR runtime compilation failed: ' + compiled.stderr[-4000:])
-            (build / 'ready.json').write_text(json.dumps({'installation': str(root), 'compiler': str(compiler),
-                                                        'compiler_isolation': _JAVAC_ISOLATION_POLICY}))
-            if destination.exists():
-                shutil.rmtree(destination)
-            build.rename(destination)
-        return destination, ''
-
-
 def prune_runtime_cache(cutoff):
-    """在没有活动会话时清理过期编译目录；与首次编译使用同一把锁。"""
+    """在没有活动会话时清理历史过期编译缓存目录。"""
     cache = runtime_root() / 'cache' / 'java'
     for marker in cache.glob('*/ready.json'):
         try:

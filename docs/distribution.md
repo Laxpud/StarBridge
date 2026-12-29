@@ -67,7 +67,7 @@ bundle 插入自己的 `starbridge` 配置行，不替换 profile 的工具或 S
 
 ### 安装程序
 
-需要 Python 3.11+。受支持的算例操作还需要 Linux、匹配的 STAR 安装和许可证；运行时发现另需该安装的本机 Javadoc。Python 包不附带 STAR、许可证、完整 Javadoc 或用户算例。普通 CLI 没有第三方运行依赖，MCP extra 固定 Python SDK `2.3.0`，并安装 JSON Schema 校验依赖。
+需要 Python 3.11+。受支持的算例操作还需要 Linux、匹配的 STAR 安装和许可证；离线 API 与用户指南查询另需该安装的本机文档目录。Python 包不附带 STAR、许可证、完整 Javadoc 或用户算例。普通 CLI 没有第三方运行依赖，MCP extra 固定 Python SDK `2.3.0`，并安装 JSON Schema 校验依赖。
 
 从源码构建，或取得维护者提供的 wheel 后，在固定环境中安装。下面的 wheel 路径需换成实际构建产物；`starbridge-env` 放在用户可写且长期保留的位置：
 
@@ -94,13 +94,11 @@ uvx --from 'starbridge-cfd[mcp]==0.1.2' starbridge-mcp
 | `starbridge` | 共享 JSON CLI，`contract` 或方法名配合 `--arguments` |
 | `starbridge-mcp` | 本机 stdio MCP 服务 |
 | `starbridge-cfd` | 与 `starbridge-mcp` 相同，供按发行包名启动的 Registry 消费者使用 |
-| `starbridge-file` | 文件 Bridge CLI |
 | `starbridge-session` | 后台会话 CLI |
-| `starbridge-catalog` | 离线目录生成与检查 CLI |
 
-源码仓库中的 `starbridge.py`、`interfaces/mcp_server.py`、两个 `bridge/runner/*_bridge.py` 和 `tools/catalog/catalog.py` 保留为转发入口。原顶层 `core` 等 Python 导入路径已迁移到 `starbridge.core` 等命名空间，不提供旧内部导入别名。目录资源在 `src/starbridge/catalogs/`，Java 模板在 `src/starbridge/bridge/java/`；显式指定自定义目录文件的开发命令需要更新路径。
+源码仓库中的 `starbridge.py`、`interfaces/mcp_server.py` 与 `bridge/runner/session_bridge.py` 保留为转发入口。原顶层 `core` 等 Python 导入路径已迁移到 `starbridge.core` 等命名空间，不提供旧内部导入别名；旧 `starbridge-file`、`starbridge-catalog` 入口与静态目录资源已在 Phase 0 移除（历史实现留档于标签 `archive/structured-catalog`）。Java 模板位于 `src/starbridge/bridge/java/`。
 
-程序不会把运行结果写入安装目录。共享会话的运行数据位于 `~/.starbridge/sessions/`，可重建缓存位于 `~/.starbridge/cache/`，后续调用使用返回的 `session_id`。保存可写回当前文件或显式另存；文件 CLI 仍使用调用者指定的 `work-dir`。具体目录与保留规则见[会话说明](tech/bridge-session.md)。升级或删除环境不自动关闭后台 STAR 会话，也不删除这些数据。
+程序不会把运行结果写入安装目录。共享会话的运行数据位于 `~/.starbridge/sessions/`，可重建缓存位于 `~/.starbridge/cache/`，后续调用使用返回的 `session_id`。保存可写回当前文件或显式另存。具体目录与保留规则见[会话说明](tech/bridge-session.md)。升级或删除环境不自动关闭后台 STAR 会话，也不删除这些数据。
 
 ### 接入 MCP
 

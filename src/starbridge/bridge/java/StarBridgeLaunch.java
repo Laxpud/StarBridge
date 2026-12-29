@@ -17,20 +17,16 @@ import star.base.neo.NeoScriptFile;
 public class __LAUNCH_CLASS__ extends StarMacro {
     /**
      * 本请求的包装器与其内部类只从本次classes取得；STAR/JDK及其他依赖仍遵守父委派。
-     * 纯code沿用StarBridgeProgram类名，不能让父加载器中同名的旧包装器替代它；
-     * 对象绑定时内联的DiscoveryRuntime也必须与本次包装器处于同一运行期package。
+     * 纯code沿用StarBridgeProgram类名，不能让父加载器中同名的旧包装器替代它。
      * 不把所有用户JAR改成子优先，也不改变资源或SPI描述符的既有查找顺序。
      */
     private static final class RequestClassLoader extends URLClassLoader {
         private final String programName;
-        private final boolean inlineDiscovery;
         private final Path classes;
 
-        RequestClassLoader(URL[] urls, ClassLoader parent, String programName,
-                           boolean inlineDiscovery, Path classes) {
+        RequestClassLoader(URL[] urls, ClassLoader parent, String programName, Path classes) {
             super(urls, parent);
             this.programName = programName;
-            this.inlineDiscovery = inlineDiscovery;
             this.classes = classes;
         }
 
@@ -40,7 +36,7 @@ public class __LAUNCH_CLASS__ extends StarMacro {
 
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (!belongsTo(name, programName) && !(inlineDiscovery && belongsTo(name, "DiscoveryRuntime")))
+            if (!belongsTo(name, programName))
                 return super.loadClass(name, resolve);
             synchronized (getClassLoadingLock(name)) {
                 Class<?> type = findLoadedClass(name);
@@ -72,7 +68,7 @@ public class __LAUNCH_CLASS__ extends StarMacro {
                 urls[index] = new File(paths[index]).toURI().toURL();
             // 父加载器保留本次 STAR 模块身份；不把工作目录、原源码目录或旧 TCCL 加入用户路径。
             URLClassLoader runtime = new RequestClassLoader(urls, getClass().getClassLoader(),
-                    __PROGRAM_CLASS__, __LOCAL_DISCOVERY__, Path.of(__CLASSES__));
+                    __PROGRAM_CLASS__, Path.of(__CLASSES__));
             // 常驻网关只支持同步执行，两层加载器都在本次请求结束时关闭。独立客户端仍保留
             // runtime 到进程退出，允许用户线程懒加载类和资源，但不保证异步工作完成。
             try (URLClassLoader scoped = __CLOSE_RUNTIME__ ? runtime : null) {

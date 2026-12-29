@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 from starbridge import __version__
-from starbridge.core.catalog import read_json
+from starbridge.core.json_io import read_json
 from starbridge.core.service import METHODS, Service, contract
 from starbridge.core.memory_safety import MEMORY_WRITE_METHODS, memory_argument_rejection
 

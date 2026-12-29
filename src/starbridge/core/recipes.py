@@ -12,13 +12,13 @@ from pathlib import Path
 import re
 
 from .macros import prepare as prepare_macro
-from starbridge.bridge.runner.modifier import same_value
+from .json_io import same_value
 
 
 SCHEMA_VERSION = 1
 EVIDENCE_VERSION = {'release': '2602', 'build': '21.02.007'}
 _PARAMETER_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
-_TYPES = ('string', 'number', 'integer', 'boolean', 'object', 'array', 'object_reference')
+_TYPES = ('string', 'number', 'integer', 'boolean', 'object', 'array')
 _CONSTRAINTS = {'type', 'description', 'required', 'default', 'enum', 'minimum', 'maximum',
                 'exclusiveMinimum', 'exclusiveMaximum', 'minLength', 'maxLength', 'pattern',
                 'minItems', 'maxItems', 'uniqueItems', 'items', 'properties',
@@ -88,6 +88,9 @@ def _contract(contract, name, *, top=True, depth=0):
     if unknown:
         raise ValueError(f'Unsupported parameter constraints at {name}: {sorted(unknown)}')
     kind = contract.get('type')
+    if kind == 'object_reference':
+        raise ValueError(f'{name}: object_reference parameters were removed with structured object discovery; '
+                         'pass explicit names or locate objects inside macro code')
     if kind not in _TYPES:
         raise ValueError(f'Unsupported parameter type at {name}')
     if top:
@@ -120,19 +123,17 @@ def _contract(contract, name, *, top=True, depth=0):
             raise ValueError(f'{name}.items is only supported for arrays')
         _contract(contract['items'], f'{name}.items', top=False, depth=depth + 1)
     if 'properties' in contract:
-        if kind not in ('object', 'object_reference') or not isinstance(contract['properties'], dict):
+        if kind != 'object' or not isinstance(contract['properties'], dict):
             raise ValueError(f'{name}.properties requires an object parameter')
         for key, child in contract['properties'].items():
             _contract(child, f'{name}.{key}', top=False, depth=depth + 1)
     if 'uniqueItems' in contract and kind != 'array':
         raise ValueError(f'{name}.uniqueItems is only supported for arrays')
-    if 'additionalProperties' in contract and (kind not in ('object', 'object_reference') or 'properties' not in contract):
+    if 'additionalProperties' in contract and (kind != 'object' or 'properties' not in contract):
         raise ValueError(f'{name}.additionalProperties requires an explicit object properties contract')
     for lower, upper in (('minimum', 'maximum'), ('minLength', 'maxLength'), ('minItems', 'maxItems')):
         if lower in contract and upper in contract and contract[lower] > contract[upper]:
             raise ValueError(f'{name} has inconsistent bounds')
-    if kind == 'object_reference' and 'default' in contract:
-        raise ValueError(f'{name} must resolve a current object reference, not use a stored default')
     if 'default' in contract:
         _bound(contract, contract['default'], f'{name}.default')
 
@@ -146,8 +147,7 @@ def _bound(contract, value, name):
     kind = contract['type']
     valid = {'string': type(value) is str, 'boolean': type(value) is bool,
              'integer': type(value) is int, 'number': type(value) in (int, float),
-             'object': type(value) is dict, 'array': type(value) is list,
-             'object_reference': type(value) is dict}[kind]
+             'object': type(value) is dict, 'array': type(value) is list}[kind]
     if not valid:
         raise ValueError(f'{name} must have type {kind}')
     for key, reject in (('minimum', lambda x, y: x < y), ('maximum', lambda x, y: x > y),
@@ -178,11 +178,7 @@ def _bound(contract, value, name):
         if 'items' in contract:
             for index, item in enumerate(value):
                 _bound(contract['items'], item, f'{name}[{index}]')
-    if kind in ('object', 'object_reference'):
-        if kind == 'object_reference':
-            if set(value) != {'object_id'}:
-                raise ValueError(f'{name} requires exactly object_id')
-            _text(value.get('object_id'), f'{name}.object_id')
+    if kind == 'object':
         if 'properties' in contract:
             properties = contract['properties']
             if not contract.get('additionalProperties', False) and set(value) - set(properties):
@@ -194,35 +190,11 @@ def _bound(contract, value, name):
                     raise ValueError(f'{name}.{key} is required')
 
 
-def object_reference_paths(contracts, parameters):
-    """按已审阅的参数契约定位对象引用，普通 JSON 字段不会因名称相似被自动执行。"""
-    paths = []
-
-    def visit(contract, value, path):
-        if len(path) > 64:
-            raise ValueError('Object parameter nesting exceeds 64 levels')
-        if contract['type'] == 'object_reference':
-            paths.append(path)
-        elif contract['type'] == 'object' and isinstance(value, dict):
-            for name, child in sorted(contract.get('properties', {}).items()):
-                if name in value:
-                    visit(child, value[name], [*path, name])
-        elif contract['type'] == 'array' and 'items' in contract:
-            for index, item in enumerate(value):
-                visit(contract['items'], item, [*path, index])
-
-    for name, contract in sorted(contracts.items()):
-        if name in parameters:
-            visit(contract, parameters[name], [name])
-    return paths
-
-
 def validate_parameters(contracts, parameters):
     """为内置方法及显式选中的 memory.recipe 绑定参数，返回独立 JSON 副本。
 
     contracts 与 memory.recipe.parameters 同形。只填充声明过的 default，未知参数直接
-    拒绝；object_reference 只验证带 object_id 的对象形状，当前会话身份仍由调用方核对。
-    unit/units 是资料元数据，不自动换算。未支持的自定义约束可存记忆，但不能静默执行。
+    拒绝；unit/units 是资料元数据，不自动换算。未支持的自定义约束可存记忆，但不能静默执行。
     """
     contracts = _json_copy(contracts)
     parameters = _json_copy(parameters)
@@ -415,33 +387,32 @@ def _gui_presentation_recipe():
     declarations = declarations.replace('public final class GuiPresentation {',
                                         'private static final class GuiPresentation {', 1)
     selector = {'type': 'object', 'properties': {
-        'java_class': {'type': 'string', 'minLength': 1, 'required': True},
+        'java_class': {'type': 'string', 'minLength': 1},
         'name': {'type': 'string', 'minLength': 1}}, 'additionalProperties': False}
     target = {'type': 'object', 'properties': {
-        'object': {'type': 'object_reference', 'required': True},
-        'child_path': {'type': 'array', 'maxItems': 8, 'items': selector},
+        'child_path': {'type': 'array', 'maxItems': 16, 'items': selector},
         'property_name': {'type': 'string'}}, 'additionalProperties': False}
     return {
         'title': '查询对象对应的 GUI 位置',
-        'description': '在一次连接中查询当前对象的官方树路径、可选属性栏标签及首层菜单动作；不打开窗口或执行动作。逐目标及逐区段报告缺失、错误和预算耗尽。',
+        'description': '在一次连接中从当前 Simulation 根节点出发，按 child_path 查询官方树路径、可选属性栏标签及首层菜单动作；不打开窗口或执行动作。逐目标及逐区段报告缺失、错误和预算耗尽。',
         'parameters': {
-            'targets': _parameter('array', '当前目标列表，每项 object={object_id: 当前引用}；可用 child_path 按 java_class 和可选当前 name 逐层选择虚拟分组。property_name 使用描述返回的属性名称，不是 property_id。',
+            'targets': _parameter('array', '当前目标列表，每项用 child_path 按 java_class 和/或当前显示名称从 Simulation 根节点逐层选择（省略或空数组检查根节点）；property_name 按官方属性名筛选属性栏。',
                                   required=True, minItems=1, maxItems=32, items=target),
             'include_properties': _parameter('boolean', '读取目标节点属性栏元数据，不读取值；指定 property_name 时无论此项如何均查询该属性。', default=False),
             'include_actions': _parameter('boolean', '构建但不显示节点弹出菜单，读取首层组件的实际标签；不展开子菜单、不执行动作，不读取另一 GUI 窗口的启用状态。', default=False),
             'max_items': _parameter('integer', '每个目标各区段最多检查的项数；不是 STAR 内部节点构建的耗时或内存上限。', default=64, minimum=1, maximum=256),
         },
         'imports': imports, 'declarations': declarations,
-        'steps': [_step('presentation', 'read', '当前绑定对象的官方节点位置及显示元数据；不请求打开视图或选择节点、不返回业务属性值、不执行动作，原生构造可能内部读取所需状态', r'''
+        'steps': [_step('presentation', 'read', '当前算例目标节点的官方树位置及显示元数据；不请求打开视图或选择节点、不返回业务属性值、不执行动作，原生构造可能内部读取所需状态', r'''
 result.put("presentation", GuiPresentation.inspect(sim, (List<?>)parameters.get("targets"),
     Boolean.TRUE.equals(parameters.get("include_properties")),
     Boolean.TRUE.equals(parameters.get("include_actions")), ((Number)parameters.get("max_items")).intValue()));
 ''')],
         'applicability': [
-            '对象须先绑定到当前 Simulation；仅查询，不创建 CFD 对象或加载副本。',
+            '在当前已加载 Simulation 的标准树节点模型上查询，不创建 CFD 对象或加载副本。',
             '标准树节点模型与另一客户端当前可见布局、自定义树、选中项不同；读取 source、tree_scope 和 remote_gui_observed。',
-            '只把实际祖先到达根节点的路径标为 resolved；不以拥有者链替代失败路径。虚拟分组选择不创建可修改的业务引用。',
-            '业务值仍须 read_properties 或明确宏读取。read_status=partial 时检查逐目标和逐区段状态，不能把宏 completed 当成全部位置已取得。',
+            '只把实际祖先到达根节点的路径标为 resolved；每层 child_path 选择器必须唯一匹配直接子项。',
+            '业务值仍须显式宏读取。read_status=partial 时检查逐目标和逐区段状态，不能把宏 completed 当成全部位置已取得。',
             '界面观察不是原子快照；已有 GUI 并发变更可能改变名称、可见属性及动作。',
         ],
         'evidence': _evidence('star/common/ui/SimulationProcessNode.html',
@@ -685,7 +656,7 @@ def list_recipes(recipe_id=None, include_source=False):
             result['source'] = {key: deepcopy(recipe[key]) for key in ('steps', 'imports', 'declarations')}
             result['source_usage'] = ('Pass reviewed source fields to execute_macro with current parameters and a new request_id. '
                 'parameters in recipes[] are contracts, not bindings. When combining methods, resolve helper/step-name conflicts and shared state; do not concatenate blindly. '
-                'Use execute_recipe for unchanged parameter validation and object-reference binding.')
+                'Use execute_recipe for unchanged parameter validation.')
     return result
 
 
@@ -701,8 +672,6 @@ def prepare_recipe(recipe_id, parameters):
     recipe = _builtins()[recipe_id]
     contracts = recipe['parameters']
     recipe['parameters'] = validate_parameters(contracts, parameters)
-    # 内置方法和记忆方法使用相同的类型契约；先保留引用路径，再把 parameters 换为本次数据。
-    recipe['object_parameter_paths'] = object_reference_paths(contracts, recipe['parameters'])
     # 共用宏准备器核对步骤、导入和数据边界，不使用它生成的请求标识或执行凭据。
     checked = prepare_macro('recipe-preparation', recipe['steps'], recipe['parameters'],
                             recipe['imports'], recipe['declarations'])

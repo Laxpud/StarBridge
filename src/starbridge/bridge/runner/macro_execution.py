@@ -16,8 +16,7 @@ import subprocess
 import tempfile
 import zipfile
 
-from .java_runtime import _JAVAC_ISOLATION_POLICY, _installation, _run_javac, source_text
-from .modifier import java_literal
+from .java_runtime import _JAVAC_ISOLATION_POLICY, _installation, _run_javac, java_literal, source_text
 from starbridge.core import execution_receipt
 from starbridge.core.session_store import session_version
 
@@ -110,10 +109,6 @@ def render(state, request, result):
         'PARAMETERS': java_literal(request['parameters']),
         'IMPORTS': '\n'.join('import ' + item + ';' for item in request['imports']),
         'DECLARATIONS': request['declarations'],
-        'OBJECT_BINDING_SETUP': '\n'.join(
-            'bindParameter(' + java_literal(entry['path']) + ', DiscoveryRuntime.resolveObject(sim, '
-            + java_literal(entry['binding']) + ', ' + java_literal(state['session_token']) + '));'
-            for entry in request.get('object_bindings', [])),
         'STEP_METADATA': '\n'.join('steps.add(' + java_literal(step_metadata(step))
                                   + ');' for step in request['steps']),
         'STEP_CASES': '\n'.join(f'case {index}: step{index}(result); break;'
@@ -124,13 +119,7 @@ def render(state, request, result):
     }
     # 只重命名受信模板中的包装类，不触碰原宏源码、普通步骤代码或任何参数文本。
     skeleton = source_text(template).replace('StarBridgeProgram', program_class(request))
-    text = re.sub(r'__([A-Z_]+)__', lambda match: values[match.group(1)], skeleton)
-    if request.get('object_bindings'):
-        # 仅对象参数需要公共身份解析器。无绑定的通用宏仍不依赖结构化发现辅助类。
-        # 此处只调用不设精确版本门槛的 resolveObject；安装JDK校验直接引用，固定registry签名在运行时检查。
-        helper = source_text(template.with_name('DiscoveryRuntime.java'))
-        text += '\n' + helper.replace('public class DiscoveryRuntime {', 'class DiscoveryRuntime {', 1)
-    return text
+    return re.sub(r'__([A-Z_]+)__', lambda match: values[match.group(1)], skeleton)
 
 
 def launch_class(request):
@@ -147,7 +136,6 @@ def render_launch(request, directory, *, gateway=False):
               'PROGRAM_SOURCE': java_literal(str(directory / (program_class(request) + '.java'))),
               'CLASSES': java_literal(str(directory / 'classes')),
               'CLOSE_RUNTIME': java_literal(gateway),
-              'LOCAL_DISCOVERY': java_literal(bool(request.get('object_bindings'))),
               'RUNTIME_PATHS': 'new String[] {' + ', '.join(java_literal(str(path)) for path in runtime_paths) + '}'}
     template = Path(__file__).resolve().parents[1] / 'java' / 'StarBridgeLaunch.java'
     return name, re.sub(r'__([A-Z_]+)__', lambda match: values[match.group(1)], source_text(template))
@@ -383,8 +371,6 @@ def execute(state, directory, request, timeout, on_client_start, *, on_client_la
                 # 网关不会让 STAR 重编启动宏；其内部加载器和固定的程序内部类也必须已生成。
                 required.extend([launch_name + '$RequestClassLoader', 'StarBridgeProgram$Payload',
                                  'StarBridgeProgram$PayloadContext'])
-                if request.get('object_bindings'):
-                    required.append('DiscoveryRuntime')
             for name in required:
                 if not (directory / 'classes' / (name + '.class')).is_file():
                     raise ValueError('Required generated class is absent after compilation: ' + name)

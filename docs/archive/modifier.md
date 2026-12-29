@@ -1,6 +1,6 @@
 # 旧修改入口迁移
 
-[技术入口](index.md) · [统一 MCP 契约](mcp.md) · [目录修改](catalog-modifier.md)
+[技术入口](../tech/index.md) · [统一 MCP 契约](../tech/mcp.md) · [目录修改](catalog-modifier.md)
 
 旧 `set-scalar` 和 schema 1 `modify` 已移除，不再接受 `kind/operation` 请求或把目录结果转换为旧 Inspector 修改结果。已有能力通过统一 `modify_property` 调用；旧请求的 `expected` 不能直接搬到新属性上，应重新查找、描述并读取。
 

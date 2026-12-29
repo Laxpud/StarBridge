@@ -15,14 +15,13 @@ import signal
 import subprocess
 import tempfile
 
-from .java_runtime import _JAVAC_ISOLATION_POLICY, _installation, source_text
+from .java_runtime import _JAVAC_ISOLATION_POLICY, _installation, java_literal, source_text
 from .macro_execution import compile_program
-from .modifier import java_literal
 from starbridge.core.session_store import runtime_root, session_version
 
 
 def render(state, action, result, output=None):
-    """仅将数据填入独立模板；身份与保存逻辑不经过CatalogRuntime。"""
+    """仅将数据填入独立生命周期模板。"""
     if action not in ('session-info', 'save'):
         raise ValueError('Unsupported lifecycle action')
     version = session_version(state)

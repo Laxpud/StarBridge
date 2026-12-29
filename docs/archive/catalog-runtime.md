@@ -1,10 +1,10 @@
 # 目录驱动的描述与读取
 
-[返回项目入口](../README.cn.md) · [技术文档](index.md) · [当前架构](architecture.md) · [离线目录工具](catalog.md) · [目录修改](catalog-modifier.md) · [Inspector 快照](inspector.md) · [当前任务](../../TODO.md)
+[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [离线目录工具](catalog.md) · [目录修改](catalog-modifier.md) · [Inspector 快照](inspector.md) · [当前任务](../../TODO.md)
 
 文件和后台会话 Runner 的 `describe`、`read` 已通过同一份候选目录、人工调用映射和类型适配器访问当前算例。执行前精确核对正在运行的 STAR server 版本，再按类型、名称及父对象定位目标。[属性修改与张量方法切换](catalog-modifier.md)也复用这些定位与读取管线；统一 `modify_property` 使用同一目录修改器；兼容 `inspect` 快照也通过独立布局复用相同候选声明、成员映射和读取适配器，见 [Inspector](inspector.md#快照布局与共享调用)。
 
-本页 JSON 是文件／会话 Runner 的底层目录请求；MCP 与共享 JSON CLI 使用[统一对象接口](mcp.md)，不直接传入这里的 target/request。
+本页 JSON 是文件／会话 Runner 的底层目录请求；MCP 与共享 JSON CLI 使用[统一对象接口](../tech/mcp.md)，不直接传入这里的 target/request。
 
 ## 使用方式
 
@@ -36,7 +36,7 @@ python3 bridge/runner/file_bridge.py read 'Base.sim~' \
 
 `--work-dir` 必须是新目录。成功后命令输出 `summary.json` 路径，其中 `catalog` 是目录读取结果，`input_unchanged` 表示原输入摘要核对通过。
 
-会话模式先按[会话说明](bridge-session.md)连接已有服务或启动自有服务，再读取已加载的算例：
+会话模式先按[会话说明](../tech/bridge-session.md)连接已有服务或启动自有服务，再读取已加载的算例：
 
 ```bash
 python3 bridge/runner/session_bridge.py read \
@@ -131,9 +131,9 @@ python3 bridge/runner/session_bridge.py describe \
 
 `method_choices_checked` 表示相应发现过程是否成功，失败时还有 `method_choices_error` 并令 `inspection_complete` 为 `false`。选项可用且目标条件满足仍不保证请求可执行：描述不比较调用者旧状态，也不预读未活动目标方法的分量设置。即使选定属性中包含当前 `method_state`，修改准备仍会重新完整读取并检查。可用方法 ID、请求与失败语义见[张量方法切换](catalog-modifier.md#张量-profile-方法切换)和[材料方法切换](catalog-modifier.md#材料物性方法切换)。
 
-目录与人工映射不匹配、请求格式错误或未知属性在本地拒绝。当前 server 版本、定位或会话引用不匹配时，宏返回 `status: rejected`，CLI 非零退出；后台会话保持 `ready`，可以重新读取。只读失败在客户端结束后记为本次错误，不冻结会话；客户端仍运行时保持忙碌。写入结果未确认的限制见[会话失败处理](bridge-session.md#身份和失败处理)。失败诊断按[运行数据规则](bridge-session.md#运行数据与项目产物)保留；文件失败时不生成成功 `summary.json`。
+目录与人工映射不匹配、请求格式错误或未知属性在本地拒绝。当前 server 版本、定位或会话引用不匹配时，宏返回 `status: rejected`，CLI 非零退出；后台会话保持 `ready`，可以重新读取。只读失败在客户端结束后记为本次错误，不冻结会话；客户端仍运行时保持忙碌。写入结果未确认的限制见[会话失败处理](../tech/bridge-session.md#身份和失败处理)。失败诊断按[运行数据规则](../tech/bridge-session.md#运行数据与项目产物)保留；文件失败时不生成成功 `summary.json`。
 
-执行计划和请求直接传入执行器；仅内部调试模式另存 `catalog-plan.json`、`catalog-request.json`。文件入口默认保留实际宏、命令、日志和结果；会话入口按[运行数据规则](bridge-session.md#运行数据与项目产物)保留操作记录或诊断。发送给 Java 的计划只包含目标、父类型、选定属性及描述所需的操作只读管线，不把整个候选目录嵌入宏。
+执行计划和请求直接传入执行器；仅内部调试模式另存 `catalog-plan.json`、`catalog-request.json`。文件入口默认保留实际宏、命令、日志和结果；会话入口按[运行数据规则](../tech/bridge-session.md#运行数据与项目产物)保留操作记录或诊断。发送给 Java 的计划只包含目标、父类型、选定属性及描述所需的操作只读管线，不把整个候选目录嵌入宏。
 
 ## 已配置属性与值格式
 
@@ -341,7 +341,7 @@ python3 bridge/runner/session_bridge.py describe \
 
 ## 人工执行映射
 
-[`src/starbridge/catalogs/2602/execution.json`](../../src/starbridge/catalogs/2602/execution.json) 是维护者审阅的调用映射，由 [`src/starbridge/core/execution.py`](../../src/starbridge/core/execution.py) 与候选目录共同校验；它与仅供离线核对的 `overrides.json` 修改语义分开维护。请求只能选择目标、属性或操作及其参数，不能覆盖映射、方法的 `effect`、Java 类或参数来源。
+`src/starbridge/catalogs/2602/execution.json` 是维护者审阅的调用映射，由 `src/starbridge/core/execution.py` 与候选目录共同校验；它与仅供离线核对的 `overrides.json` 修改语义分开维护。请求只能选择目标、属性或操作及其参数，不能覆盖映射、方法的 `effect`、Java 类或参数来源。
 
 映射格式版本当前为 `8`，加载器兼容仅含读取管线的 schema 1 和原有写入 schema 2/3/4/5/6/7；顶层包含 `target`、`members`、`types`、`properties`、`operations`。旧格式没有结构操作，加载时使用空操作集合。每个 member 锁定候选声明的签名和指纹，并声明反射参数类型及 `effect: read` 或 `effect: write`。定位和读取管线只允许 `read`；写入管线仅最后一步允许 `write`，读取计划会移除写入管线。当前只接收已核对的 public 实例方法，不开放字段、构造器、静态调用或通过 `setAccessible()` 访问非 public 方法。参数类型必须能由候选材料证明，裸泛型变量 `T` 不能冒充可加载类；枚举 setter `EnumeratedOption.setSelected(T)` 仅在候选类声明和官方类型链接证明其首个上界为 `Enum` 时，使用已核对的泛型擦除规则。其他未解析泛型仍拒绝猜测；嵌套类按已核对类型页转换为 JVM 名称。
 
@@ -365,4 +365,4 @@ Javadoc 的 `StarBeanProperty.link` 表示属性变化通知联动，不能作�
 
 ## 验证范围与剩余工作
 
-既有验证结果与复现材料见[验证记录](../evidence/catalog-runtime.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](../evidence/catalog-runtime.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。

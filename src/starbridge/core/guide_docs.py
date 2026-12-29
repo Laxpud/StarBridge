@@ -14,7 +14,7 @@ import re
 import stat
 from urllib.parse import unquote, urlsplit
 
-from starbridge.tools.catalog.javadoc import Element, Page, installation_version
+from .javadoc import Element, Page, installation_version
 from .api_docs import DocumentationBudgetError, MAX_RESPONSE_BYTES
 
 MAX_INDEX_BYTES = 8 * 1024 * 1024

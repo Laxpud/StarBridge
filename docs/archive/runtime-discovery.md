@@ -1,6 +1,6 @@
 # 运行时对象树与属性发现
 
-[返回项目入口](../README.cn.md) · [技术文档](index.md) · [当前架构](architecture.md) · [MCP 与共享 JSON CLI](mcp.md) · [行为规格](../archive/spec-2026-10-30-12-24.md)
+[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [MCP 与共享 JSON CLI](../tech/mcp.md) · [行为规格](spec-2026-10-30-12-24.md)
 
 发现入口从当前连接的算例枚举实际对象和 Bean 属性，再用通用规则、官方 Javadoc 声明及成员指纹生成读取计划。Agent 无需先知道人工目录的 `type_id`；新增同类属性也不必逐项添加手工定位映射。它不复刻 GUI，不执行网格或求解。
 
@@ -27,7 +27,7 @@ MCP 工具使用 `starbridge.` 前缀，JSON CLI 使用下表原名。所有调�
 
 ## 导航、描述、读取
 
-先连接或打开工作会话，方式见[后台会话](bridge-session.md)或 [MCP 说明](mcp.md)。用以下 JSON 调用 `browse_tree`：
+先连接或打开工作会话，方式见[后台会话](../tech/bridge-session.md)或 [MCP 说明](../tech/mcp.md)。用以下 JSON 调用 `browse_tree`：
 
 ```json
 {"session_id": "<returned session_id>", "limit": 100}
@@ -51,7 +51,7 @@ Core 返回 `{"status":"ok","result":...}`。读取 `result.objects`，按返回
 }
 ```
 
-读取值在 `result.properties[property_id]` 中；只有该项 `status="ok"` 时才消费 `value`。数量或选项包装器可能另有 `relation`，已支持的范围提供器另有 `range`。二者也有独立状态；没有范围提供器时返回 `not_supported`，不能将其解释为没有上下限。公开属性结果不再重复附带底层执行封套；请求诊断的保留方式见[会话说明](bridge-session.md#运行数据与项目产物)。
+读取值在 `result.properties[property_id]` 中；只有该项 `status="ok"` 时才消费 `value`。数量或选项包装器可能另有 `relation`，已支持的范围提供器另有 `range`。二者也有独立状态；没有范围提供器时返回 `not_supported`，不能将其解释为没有上下限。公开属性结果不再重复附带底层执行封套；请求诊断的保留方式见[会话说明](../tech/bridge-session.md#运行数据与项目产物)。
 
 相同参数文件也用于 JSON CLI：
 
@@ -179,9 +179,9 @@ python3 starbridge.py read_properties --arguments /absolute/read-node.json
 
 ## 已实现规则与边界
 
-规则集中在 [discovery_policy.py](<../../src/starbridge/core/discovery_policy.py>)，编译器在 [discovery_rules.py](<../../src/starbridge/core/discovery_rules.py>)。除基础值、数量 input 和枚举 input，还按声明类型的继承／接口图识别 CSO 引用、轻量 key 引用、选择输入、查询和序列，不依赖属性名称。官方声明证明调用签名，规则仍限制公开无参 getter，禁止／内部成员优先拒绝；不扫描后调用全部 `get*`。
+规则集中在 discovery_policy.py（原 `src/starbridge/core/discovery_policy.py`），编译器在 discovery_rules.py（原 `src/starbridge/core/discovery_rules.py`）。除基础值、数量 input 和枚举 input，还按声明类型的继承／接口图识别 CSO 引用、轻量 key 引用、选择输入、查询和序列，不依赖属性名称。官方声明证明调用签名，规则仍限制公开无参 getter，禁止／内部成员优先拒绝；不扫描后调用全部 `get*`。
 
-静态选择返回 `mode=static`、按 API 顺序保留的 `objects`，空选择明确为空数组。动态选择返回查询配置与 `resolved_selection.status=not_requested`，不假装已枚举命中对象。未知元素、过长序列或 null 包装器报错，不冒充空集合。轻量引用只返回实际可得的 key、类和名称，并区分 `metadata_state=key_only`。属性值中的当前会话引用会追加可继续描述、读取及用于已支持赋值契约的 `object_id`，不为发 ID 提前实例化整个选择；真正使用时再核对身份。`reference_registration` 明确报告登记失败，不抹掉已成功读写的 STAR 值。传回完整 `expected` 时，Core 验证并剥离自己追加的 ID，仍按原始 STAR 状态进行比较。实际关联读取、静态替换和动态配置观察见[任务证据](<generic-execution.md#当前实际证据与未完成项>)。
+静态选择返回 `mode=static`、按 API 顺序保留的 `objects`，空选择明确为空数组。动态选择返回查询配置与 `resolved_selection.status=not_requested`，不假装已枚举命中对象。未知元素、过长序列或 null 包装器报错，不冒充空集合。轻量引用只返回实际可得的 key、类和名称，并区分 `metadata_state=key_only`。属性值中的当前会话引用会追加可继续描述、读取及用于已支持赋值契约的 `object_id`，不为发 ID 提前实例化整个选择；真正使用时再核对身份。`reference_registration` 明确报告登记失败，不抹掉已成功读写的 STAR 值。传回完整 `expected` 时，Core 验证并剥离自己追加的 ID，仍按原始 STAR 状态进行比较。实际关联读取、静态替换和动态配置观察见[任务证据](<../tech/generic-execution.md#当前实际证据与未完成项>)。
 
 普通有界标量 input 使用已核验的范围适配器。动态范围仅登记 `star.resurfacer.PartsResurfacerAnisotropicSizing.ratioRange()`；其他 `rangeMethod` 注解保留为元数据，不能据方法名自行执行。单位和范围仅按提供器实际结果返回，不推断缺失单位。
 
@@ -196,7 +196,7 @@ python3 starbridge.py read_properties --arguments /absolute/read-node.json
 - 特殊规则按完整读取声明匹配原目录 writer，保留其 guards、范围和保持项；只迁移已接受的普通赋值，不移植依赖旧父级定位的条件。全局标量／向量参数的 quantity input 可映射到已有数量 writer，写前确认读取数量与 setter 接收对象的 key 相同；名称和维度等保持项继续读取验证。
 - 通用标量仅接受已支持的 `BoundedScalarInput` 常量，使用实际 input 范围及单位检查；通用向量仅接受 `VectorPhysicalQuantityInput` 常量，完整描述中存在未处理的坐标、方向或模型／方法上下文时拒绝。向量保留原始分量，不转换或归一化。
 - 通用静态选择接受已核验的 `ObjectSelectorInput`、`OrderedObjectSelectorInput`、`DynamicQuerySelectorInput` 与普通 `SelectorDescriptor`。新值为 `{"mode":"static","objects":[{"object_id":"<当前ID>"}]}`，表示完整替换，也可显式清除原查询。保持原 descriptor 约束，用其完整可选域验证候选；不先塞入候选再“自证合法”。预算为10,000项，超限拒绝。setter 前重验最新 descriptor、身份与可选域；不保证不透明隐藏状态的原子 CAS 或 GUI 锁定。Ordered 按身份列表回读，其余按无重复身份集合回读。未知 descriptor 子类、新查询值仍不开放此规则。
-- 隐藏、只读、未知注解、未知编辑器、跨属性通知关联、库资源以及规则不完整的属性不开放自动写入。创建删除、模型启停、方法切换及复杂查询不作为通用属性赋值；明确任务可使用[通用宏](<generic-execution.md>)调用当前安装的公开 API。
+- 隐藏、只读、未知注解、未知编辑器、跨属性通知关联、库资源以及规则不完整的属性不开放自动写入。创建删除、模型启停、方法切换及复杂查询不作为通用属性赋值；明确任务可使用[通用宏](<../tech/generic-execution.md>)调用当前安装的公开 API。
 
 先描述并读取目标，再把返回的完整 `value` 原样作为 `expected`。以下示例假设本次实际读取恰为 `0 m`，不能将示例值替代真实读取：
 
@@ -222,4 +222,4 @@ python3 starbridge.py read_properties --arguments /absolute/read-node.json
 
 ## 验证范围
 
-既有验证结果与复现材料见[验证记录](../evidence/runtime-discovery.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](../evidence/runtime-discovery.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。

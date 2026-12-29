@@ -11,7 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from jsonschema import Draft202012Validator
 from starbridge import cli
-from starbridge.core import macros, objects
+from starbridge.core import macros
 from starbridge.core.interface_exposure import ENTRY_TOOLS, expand
 from starbridge.core.service import METHODS, Service, contract
 from starbridge.interfaces import mcp_server
@@ -48,16 +48,14 @@ class GatewayRequestTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'JSON'):
                 macros.prepare('check', [STEP], invalid, engine='python_gateway')
 
-    def test_java_gateway_keeps_explicit_object_bindings_and_helpers(self):
+    def test_java_gateway_keeps_helpers_without_object_bindings(self):
         service = Service()
-        with patch.object(service, '_operate', return_value={}) as operate, \
-             patch.object(objects, 'object_binding', return_value={'key': 'current'}) as bind:
-            service.execute_macro(**ARGUMENTS, engine='java_gateway', parameters={'obj': [{'object_id': 'ref'}]},
-                                  object_parameters=['obj'], imports=['star.common.*'], declarations='int count;')
-        bind.assert_called_once_with('test', 'ref')
+        with patch.object(service, '_operate', return_value={}) as operate:
+            service.execute_macro(**ARGUMENTS, engine='java_gateway', parameters={'count': 2},
+                                  imports=['star.common.*'], declarations='int count;')
         request = operate.call_args.kwargs['macro_request']
         self.assertEqual(request['engine'], 'java_gateway')
-        self.assertEqual(request['object_bindings'], [{'path': ['obj', 0], 'binding': {'key': 'current'}}])
+        self.assertNotIn('object_bindings', request)
         self.assertEqual(request['imports'], ['star.common.*'])
         self.assertEqual(request['declarations'], 'int count;')
 
@@ -106,7 +104,7 @@ class GatewayInterfaceTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('language', schema['properties'])
         self.assertEqual(schema['properties']['engine']['default'], 'java_batch')
         self.assertEqual(contract()['usage']['defaults']['execute_macro']['engine'], 'java_batch')
-        self.assertEqual(Service().get_capabilities()['generic_execution']['engines'], list(macros.ENGINES))
+        self.assertEqual(contract()['capabilities']['generic_execution']['engines'], list(macros.ENGINES))
         with patch.object(Service, '_operate', return_value={}) as operate:
             for fields in ({}, {'engine': 'java_gateway'}, {'engine': 'python_gateway', 'imports': []}):
                 result = await mcp_server.invoke_method('execute', 'execute_macro', {**ARGUMENTS, **fields})
@@ -123,8 +121,8 @@ class GatewayInterfaceTests(unittest.IsolatedAsyncioTestCase):
         for engine in ('java_gateway', 'python_gateway'):
             invalid.extend([{'engine': engine, 'working_directory': '/'}, {'engine': engine, 'steps': [STEP, source]}])
         invalid.extend({'engine': 'python_gateway', **fields} for fields in (
-            {'object_parameters': ['obj'], 'parameters': {'obj': 'data'}}, {'imports': ['star.common.*']},
-            {'declarations': 'int count;'}))
+            {'imports': ['star.common.*']}, {'declarations': 'int count;'}))
+        invalid.extend({'engine': engine, 'object_parameters': ['obj']} for engine in macros.ENGINES)
         with patch.object(Service, '_operate') as operate, patch('starbridge.core.macro_sources.prepare_bundle') as bundle:
             for fields in invalid:
                 with self.subTest(fields=fields):

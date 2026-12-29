@@ -4,7 +4,7 @@
 
 本文维护当前源码的执行、资料与记忆约定。2612 的可选网关与原 Java 批处理共用会话和执行凭据。历史业务记录见[任务依据](<../evidence/generic-execution.md>)，不能将其视为本轮新运行结果；未完成工作见[TODO](<../../TODO.md>)。
 
-AI 可以依据自身知识、当前对象信息和已有代码直接编写、组合和执行任务宏，不必先尝试结构化接口或查阅文档。优先复用适用代码；只有具体写法、版本、语义、副作用或必要前提存在疑问时才定向补查官方资料，不要求先执行失败，也不逐个核验有把握的 getter。结构化属性接口仅在已有契约确实节省成本时作为可选辅助。两者使用同一个已加载会话。通用入口不要求逐功能添加目录适配，也不创建算例副本；生命周期与宏已脱离目录的精确版本名单，但仍要求真实安装检测、所选安装 JDK 预编译和运行时版本／对象身份匹配。未登记版本可尝试通用路径，不因此获得结构化支持或全部 API 已验证的声明。
+AI 可以依据自身知识、当前对象信息和已有代码直接编写、组合和执行任务宏，不必先查阅文档。优先复用适用代码；只有具体写法、版本、语义、副作用或必要前提存在疑问时才定向补查官方资料，不要求先执行失败，也不逐个核验有把握的 getter。通用入口不要求逐功能添加目录适配，也不创建算例副本；生命周期与宏以真实安装检测、所选安装 JDK 预编译（或 2612 随附 Python 编译）和运行时版本／对象身份匹配为依据，不代表该版本全部 API 已验证。
 
 ## 按任务取得实际版本的 API 资料
 
@@ -38,7 +38,7 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 
 ## 从零创建与连续操作
 
-`open_session(create=true, project_dir="/absolute/project", star="/absolute/installation/star/bin/starccm+")` 使用所选安装的 `-server -new` 创建空算例。不传 `input`，不复用别的空算例，也不保存文件。返回的 `session_id` 可用于结构化接口和通用宏。
+`open_session(create=true, project_dir="/absolute/project", star="/absolute/installation/star/bin/starccm+")` 使用所选安装的 `-server -new` 创建空算例。不传 `input`，不复用别的空算例，也不保存文件。返回的 `session_id` 可用于后续全部通用宏与配方操作。
 
 已有算例仍优先接入匹配的 GUI／服务器，没有匹配时直接加载原文件。不要把每一步都安排成打开、操作、关闭。任务可以停在设置完成后交用户检查；有计算能力不表示必须立即计算。
 
@@ -55,13 +55,13 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 | `plot.export` | 当前图表的精确 `name`、新绝对 `output`，可指定 `delimiter`。 |
 | `table.export` | 当前表的 `name`、新 `output`；仅明确 `extract=true` 才先更新提取。 |
 | `report.export` | 当前报告的 `name`、新 `output`；导出 STAR 报告文本，诊断内容仍须检查。 |
-| `objects.gui_locations` | 批量绑定当前 `targets`；读取标准树路径、可选属性栏及首层菜单，不读取另一 GUI 窗口布局。参数及状态见[GUI 位置说明](<runtime-discovery.md#gui-显示名称与位置>)。 |
+| `objects.gui_locations` | 批量传入 `targets`（从当前 `Simulation` 根节点 `SimulationProcessNode` 按可选 `child_path: [{"java_class"?, "name"?}]` 定位，空路径检查根节点本身，可选 `property_name`）；读取标准树路径、属性栏及首层菜单，不读取另一 GUI 窗口布局。 |
 
 网格和计算先检查已有自动保存。默认 `allow_existing_autosave=false`：若可能触发已有设置，预检查拒绝，计算步骤保持未开始；任务允许时可传 true，保留原设置并报告，而不是擅自关闭用户配置。方法不显式调用保存，但 STAR 本身的自动保存不能被忽略。
 
 内置导出使用最终 `CREATE_NEW`，不会覆盖已有目标。图表／表只暂存新导出的数据，不复制算例。内容写入不是事务，磁盘故障可能留下部分新文件。方法源码和参数未变化时，同一 `request_id` 返回旧凭据；已生成的目标文件不妨碍重放。
 
-工作记忆的方法可在审阅后用 `recipe_id="memory:<memory_id>"` 执行，必须提供 `expected_revision` 和与 `get_memory` 相同的 `project_dir` 范围。未知参数／约束拒绝；未声明影响时按 `mutate` 保守处理。声明为 `object_reference` 的参数使用 `{"object_id":"<当前ID>"}`；执行器在任何用户步骤开始前核对会话和对象身份，再将该位置替换为当前 STAR 对象，支持契约中声明的嵌套对象／数组。普通 JSON 字段不自动转换，历史 ID 不跨会话复用。记忆更新或方法库改变后，查询旧任务使用 `get_execution`，不要改写旧请求。任意记忆 Java 不受内置导出的新文件保护。
+工作记忆的方法可在审阅后用 `recipe_id="memory:<memory_id>"` 执行，必须提供 `expected_revision` 和与 `get_memory` 相同的 `project_dir` 范围。未知参数／约束拒绝；未声明影响时按 `mutate` 保守处理。旧记忆中仍声明 `type="object_reference"` 的历史配方可继续通过 `get_memory` 读取审阅，但 `execute_recipe` 会明确拒绝执行（旧结构化 `object_id` 绑定已在 Phase 0 移除）。记忆更新或方法库改变后，查询旧任务使用 `get_execution`，不要改写旧请求。任意记忆 Java 不受内置导出的新文件保护。
 
 ## 选择执行引擎
 
@@ -70,8 +70,8 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 | 引擎 | 适合的工作 | 限制 |
 |---|---|---|
 | `java_batch`（默认） | 旧有调用、完整源宏、显式依赖、独立工作目录 | 每次派发启动临时客户端；旧指纹保持不变 |
-| `python_gateway` | 2612 连续探索、读写与回读、已有 `double[]` 批量取回 | 只接受 Python `code`；不用 Java `imports`、`declarations`、`object_parameters` |
-| `java_gateway` | 2612 已有 Java 方法体、JVM 内循环或聚合 | 只接受 Java `code`；保留 `imports`、`declarations` 和既有对象绑定校验，不扩大结构化版本支持 |
+| `python_gateway` | 2612 连续探索、读写与回读、已有 `double[]` 批量取回 | 只接受 Python `code`；不用 Java `imports`、`declarations` |
+| `java_gateway` | 2612 已有 Java 方法体、JVM 内循环或聚合 | 只接受 Java `code`；保留 `imports`、`declarations` |
 
 两个网关只用于本机绑定的 2612 会话。普通相对文件路径基于同一会话的 `gateway-work/`，不支持 `working_directory`，不要假定每个请求有独立的输出目录。对持久产物请明确传入工程中的绝对路径。完整源码、辅助源码和 JAR 继续通过默认引擎。网关只支持同步任务，不在步骤中启动脱离请求的线程、进程或异步写入。用户代码拥有进程权限，`effect` 和 `scope` 不是沙箱。进程级模块、环境或 Java 全局设置可能影响后续请求，命名空间隔离不等于进程隔离。
 
@@ -106,8 +106,7 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 
 - `code` 是 Java 方法体。可访问当前 `Simulation sim`、JSON 参数 `parameters`、步骤间的活对象容器 `shared`、本步输出容器 `result`。
 - `parameters` 的整数是 Java `Long`，小数是 `Double`，普通对象和数组分别为 `Map`、`List`。参数按数据注入，不执行字符串模板替换。
-- `object_parameters` 可显式列出需绑定对象的参数名，例如 `parameters={"part":{"object_id":"<当前ID>"}}`、`object_parameters=["part"]`。这些参数内精确的 `{object_id}` 包装（含嵌套数组／对象）会在所有用户步骤前转换成当前 STAR 对象；Java 可将 `parameters.get("part")` 转型为实际 API 类型。省略此选项时仍为原始 JSON。绑定失败返回 `rejected`，全部用户步骤保持未开始；结果中仍须显式取名称、数值等 JSON 数据，不能直接序列化活对象。
-- `imports` 可指定当前安装的类或通配导入；`declarations` 可定义字段、辅助方法和内部类。默认已导入 `star.common.*`、`java.util.*` 和 `java.nio.file.*`。用户代码放在独立 `Payload` 中，身份与全部对象绑定通过、初始化开始凭据写出后才构造；实例字段初始化可用 `sim`、`parameters`、`shared` 和 `getActiveSimulation()`。路径辅助方法沿用入口上下文，但不承诺依赖旧包装类反射身份的代码兼容。
+- `imports` 可指定当前安装的类或通配导入；`declarations` 可定义字段、辅助方法和内部类。默认已导入 `star.common.*`、`java.util.*` 和 `java.nio.file.*`。用户代码放在独立 `Payload` 中，身份核对通过、初始化开始凭据写出后才构造；实例字段初始化可用 `sim`、`parameters`、`shared` 和 `getActiveSimulation()`。路径辅助方法沿用入口上下文，但不承诺依赖旧包装类反射身份的代码兼容。
 - `effect=read` 声明不修改算例和外部文件；修改设置、创建对象、网格生成、求解、保存和导出用 `mutate`。用户宏即使只读取算例，只要创建诊断JSON／CSV也须声明 `mutate`，并用 `scope` 限定新输出路径和不改动的算例内容；纯读取可把观察直接放入步骤结果。这是调用者声明，**不是 Java 沙箱或副作用检测，也不自动授予修改权限**。
 - `scope` 说明实际目标和范围。代码须将缺失、不支持和错误明确放入结果或抛出异常，不能用空集合替代未读取。结果容器只接受有限 JSON 值，不隐式序列化 STAR 对象。
 - 一个请求最多 200 步、源请求 2 MB。已明确且相关的步骤可集中执行；不为了减少往返扩大范围。前一步失败后，其余步骤保持 `not_started`。
@@ -153,7 +152,7 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 - Python 调用安装 javac 时，每次创建私有空 `-processorpath`，同时保留 `-proc:none` 和正常的安装库／显式依赖 classpath；相关编译缓存包含此策略，旧证明不会冒充新隔离。具体实现见[java_runtime.py](<../../src/starbridge/bridge/runner/java_runtime.py>)。
 - `java_gateway` 在安装 JDK 预编译后，从本次 `classes/` 加载启动类，核对来源，绑定当前 Simulation 和包装器路径后直接调用 `execute()`。不走 `StarScript.play()` 或 STAR 源码编译器。同步调用结束后关闭该请求的两层加载器，恢复原线程上下文；外层返回不代替步骤终态。
 - `java_batch` 向 STAR 显式传入新建空用户 `-classpath`，而非省略参数后回退用户设置。安装JDK预编译成功后，纯 `code` 与完整源码请求都使用[薄启动宏](<../../src/starbridge/bridge/java/StarBridgeLaunch.java>)；STAR只再次编译这个生成入口，用户程序直接复用本请求的class。只有纯code无法定位安装JDK时保留 `deferred_to_star`、交由STAR编译完整程序；编译失败、缺少产物或来源不符不能降级重试。旧请求仍读取旧凭据，不重新编译或迁移。
-- 薄启动编译后建立以STAR loader为父的独立运行加载器；包装器及其内部类、按需内联的对象解析器只从本次 `classes` 加载并核对来源，避免纯code沿用 `StarBridgeProgram` 类名时被父级同名类替代。其他类型、资源与SPI描述符保持父优先，不把原源码目录或整个工作目录加入运行URL。线程context loader在调用期间设为该加载器，结束后恢复；现有 `sim/parameters/shared/result/resolvePath` 上下文和身份检查后的初始化顺序不变。
+- 薄启动编译后建立以 STAR loader 为父的独立运行加载器；包装器及其内部类只从本次 `classes` 加载并核对来源，避免纯 code 沿用 `StarBridgeProgram` 类名时被父级同名类替代。其他类型、资源与 SPI 描述符保持父优先，不把原源码目录或整个工作目录加入运行 URL。线程 context loader 在调用期间设为该加载器，结束后恢复；现有 `sim/parameters/shared/result/resolvePath` 上下文和身份检查后的初始化顺序不变。
 - 批处理保留真实 `working_directory`，不通过改写 `user.dir` 冒充 Java 相对路径一致。STAR 编译还会加入当前目录，因此派发前拒绝其中已有的 `META-INF/services/com.sun.source.util.Plugin`，包括软链接；无法检查也不当作不存在。选定安装、NetBeans 模块、启动环境、父加载器和目录仍受信任，不能抵御同权限进程在检查后改写文件，**不是代码沙箱**。
 - 普通运行期类、资源和 SPI 可以使用批处理加载器；用户再次调用 STAR 的 `play`／`NeoScript` 编译嵌套源码时，不自动继承这些运行 URL。批处理加载器不在同步入口刚返回时关闭，以免异步线程后续懒加载失败；其寿命随客户端结束，并不证明异步工作已完成。
 
@@ -222,7 +221,7 @@ reconcile_execution(session_id, request_id, expected_review_token, assessment)
 
 `intent=execute` 表示执行已明确任务，`intent=explore` 表示探索方案；标记本身不授予额外修改权限，也不自动复制算例。Java 和 Python 代码有完整执行权限，包含保存、删除或导出时，必须属于实际任务授权范围。
 
-内存修改、覆盖保存、另存文件是不同动作。结构化修改不隐式保存；通用宏中的保存调用和 STAR 既有自动保存都可能写文件，不能仅凭代码未调用保存作出保证。自动保存还可能发生在宏凭据写出之后、batch 客户端退出之前，此时凭据中的 `session_path` 不是最终路径。大型算例不默认复制；参数批量任务要求的算例则是任务产物，不能以节省空间为由省略。必要的副本和另存仍由任务及风险决定。
+内存修改、覆盖保存、另存文件是不同动作。通用宏中的保存调用和 STAR 既有自动保存都可能写文件，不能仅凭代码未调用保存作出保证。自动保存还可能发生在宏凭据写出之后、batch 客户端退出之前，此时凭据中的 `session_path` 不是最终路径。大型算例不默认复制；参数批量任务要求的算例则是任务产物，不能以节省空间为由省略。必要的副本和另存仍由任务及风险决定。
 
 ## 工作记忆的记录与使用
 

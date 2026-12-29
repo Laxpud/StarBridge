@@ -20,12 +20,11 @@ import time
 import uuid
 
 
-from starbridge.bridge.runner.file_bridge import (catalog_content, catalog_diff, execute,
-                         prepare_catalog_modification, prepare_catalog_read,
-                         prepare_snapshot)
-from starbridge.bridge.runner.modifier import ModificationRejected, snapshot_diff
-from starbridge.core.catalog_bundle import BUNDLES, check_plan_targets, session_target
 from starbridge.core.session_store import session_directory, runtime_root, public_session, session_version
+
+
+class ModificationRejected(RuntimeError):
+    """请求确认尚未写入便拒绝；后台会话可以继续处理下一条请求。"""
 
 
 class OperationUncertain(RuntimeError):
@@ -273,24 +272,14 @@ def terminate_owned(state):
     raise RuntimeError('Managed server processes did not terminate')
 
 
-def request(directory, state, action, timeout, *, output=None,
-            catalog_plan=None, catalog_request=None,
-            snapshot_plan=None, discovery_request=None, macro_request=None, session_lock=None):
+def request(directory, state, action, timeout, *, output=None, macro_request=None, session_lock=None):
     """核对进程和加载对象身份后执行请求；不检查磁盘原文件摘要或自动保存。"""
     if not alive(state):
         raise RuntimeError('Managed server is not running; refusing to connect to its old port')
-    if action in ('macro', 'session-info', 'save'):
-        # 通用路径只绑定实际版本，不接受夹带结构化计划，也不装载目录辅助类。
-        session_version(state)
-        if any(value is not None for value in (catalog_plan, catalog_request, snapshot_plan, discovery_request)):
-            raise ValueError('Generic lifecycle and macro requests cannot contain structured catalog plans')
-    elif action == 'discovery':
-        session_version(state)
-        if catalog_plan is not None or snapshot_plan is not None:
-            raise ValueError('Discovery cannot contain catalog or snapshot plans')
-    else:
-        check_plan_targets(catalog_plan, snapshot_plan, target=session_target(state))
-    # 旧管理会话升级时在持锁请求中只补一次世代标识；对象 key 必须与该 token 配对。
+    if action not in ('macro', 'session-info', 'save'):
+        raise ValueError(f'Unsupported session action: {action}')
+    session_version(state)
+    # 旧管理会话升级时在持锁请求中只补一次世代标识。
     if not state.get('session_token'):
         state['session_token'] = uuid.uuid4().hex
         write_json(directory / 'session.json', state)
@@ -305,7 +294,7 @@ def request(directory, state, action, timeout, *, output=None,
         identifier = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:8]
     run = directory / 'requests' / identifier
     mutating = (any(step['effect'] == 'mutate' for step in macro_request['steps']) if action == 'macro'
-                else action in ('save', 'modify', 'catalog-modify'))
+                else action == 'save')
     state.update(active_request=identifier, active_action=action, active_mutating=mutating,
                  request_owner=process_identity(os.getpid()), client_launch_state='preparing', state='running')
     write_json(directory / 'session.json', state)
@@ -328,21 +317,11 @@ def request(directory, state, action, timeout, *, output=None,
             from starbridge.bridge.runner import macro_execution
             data = macro_execution.execute(state, run, macro_request, timeout, record_client,
                                            on_client_launch=record_launch)
-        elif action in ('session-info', 'save'):
+        else:
             from starbridge.bridge.runner import lifecycle_execution
             data = lifecycle_execution.execute(state, run, action, timeout,
                                                output=output, on_client_start=record_client,
                                                on_client_launch=record_launch)
-        else:
-            data = execute(state['star'], None, run, output,
-                           action=action, host=state['host'], port=state['port'],
-                           expected_session=state['current_file'] or '', timeout=timeout,
-                           client_userdir=directory / 'client-settings',
-                           catalog_plan=catalog_plan, catalog_request=catalog_request,
-                           session_token=state['session_token'], snapshot_plan=snapshot_plan,
-                           discovery_request=discovery_request,
-                           expected_simulation_key=state.get('simulation_key', ''), on_client_start=record_client,
-                           on_client_launch=record_launch, debug=state.get('debug', False))
         if not alive(state):
             raise RuntimeError('Server exited or changed identity during request')
         if data['status'] != 'rejected':
@@ -395,8 +374,7 @@ def bind_legacy_version(directory, state, timeout):
         raise ValueError('Legacy session version could not be detected; reconnect using the selected installation')
     version = detected['version']
     proof = lifecycle_execution.prepare(state['star'], version, min(timeout, 90))
-    state.update(star_version=version, version_source='selected_launcher', lifecycle_compilation=proof,
-                 catalog_target=version if BUNDLES.get(version['release']) == version['build'] else None)
+    state.update(star_version=version, version_source='selected_launcher', lifecycle_compilation=proof)
     data, run = request(directory, state, 'session-info', timeout)
     if data['status'] != 'ok':
         raise ModificationRejected(f'Legacy session identity could not be verified: {data.get("error")}; see {run}')
@@ -637,8 +615,6 @@ def start(args, directory):
                  'debug': getattr(args, 'debug', False),
                  'session_token': uuid.uuid4().hex, 'star_version': dict(args.star_version),
                  'version_source': 'selected_launcher',
-                 'catalog_target': (dict(args.star_version) if
-                                    BUNDLES.get(args.star_version['release']) == args.star_version['build'] else None),
                  'lifecycle_compilation': args.lifecycle_compilation}
         matches = probe_candidates(args, directory, state, source)
         if len(matches) > 1:
@@ -682,7 +658,7 @@ def start(args, directory):
                                                      'uncertain' if existing.get('uncertain_request') else 'ready')
                             if existing.get('active_request'):
                                 raise OperationBusy('Existing session became active while reconnecting')
-                            existing.update(star_version=state['star_version'], catalog_target=state['catalog_target'],
+                            existing.update(star_version=state['star_version'],
                                             version_source=state['version_source'],
                                             lifecycle_compilation=state['lifecycle_compilation'],
                                             current_file=state['current_file'], modified=state['modified'],
@@ -805,23 +781,14 @@ def operate(args, directory):
                     raise ValueError('request_id was already used for a different macro; no operation was repeated')
                 return dict(execution_result(directory, args.macro_request['request_id']),
                             session_id=state['session_id'], replayed=True)
-        if (state.get('uncertain_request') and (args.action in ('save', 'modify', 'stop') or macro_mutating)
+        if (state.get('uncertain_request') and (args.action in ('save', 'stop') or macro_mutating)
                 and not (args.action == 'stop' and args.discard)):
             raise OperationUncertain('Write outcome is unconfirmed; status and read-only requests remain available')
-        # 持锁后从会话绑定选择版本。所有本地计划校验都在请求活动标记与 uncertain
-        # 捕获块之前完成，版本错配只拒绝本次输入，不污染可继续使用的会话。
         if not (args.action == 'stop' and args.discard):
-            if args.action in ('macro', 'save', 'stop', 'discovery'):
+            if args.action in ('macro', 'save', 'stop'):
                 bind_legacy_version(directory, state, args.timeout)
             else:
-                target = session_target(state)
-                catalog_plan = getattr(args, 'catalog_plan', None)
-                check_plan_targets(catalog_plan, target=target)
-                if args.action == 'modify' and catalog_plan is None:
-                    raise ValueError('Modification requires a catalog plan; schema 1 and set-scalar were removed')
-                if args.action == 'inspect' or (args.action == 'modify' and getattr(args, 'audit', False)):
-                    args.snapshot_plan = prepare_snapshot(target)
-                check_plan_targets(catalog_plan, getattr(args, 'snapshot_plan', None), target=target)
+                raise ValueError(f'Unsupported session action: {args.action}')
         if args.action == 'stop':
             # 先读取 STAR 的修改标志；本机另存后仍可能为真，不擅自清除此标志。
             # 失败或仍有修改时，只有显式 discard 才允许放弃剩余内存状态。
@@ -854,14 +821,8 @@ def operate(args, directory):
                     (output.exists() or output.suffix != '.sim'))):
                 raise ValueError('Save-as requires a new .sim file with an existing parent directory')
         try:
-            catalog_call = getattr(args, 'catalog_plan', None) is not None
-            action = 'catalog-' + args.action if catalog_call else args.action
-            data, run = request(directory, state, action, args.timeout, output=output,
-                                catalog_plan=getattr(args, 'catalog_plan', None),
-                                catalog_request=getattr(args, 'catalog_request', None),
-                                snapshot_plan=getattr(args, 'snapshot_plan', None),
-                                discovery_request=getattr(args, 'discovery_request', None),
-                                 macro_request=getattr(args, 'macro_request', None), session_lock=session_lock)
+            data, run = request(directory, state, args.action, args.timeout, output=output,
+                                macro_request=getattr(args, 'macro_request', None), session_lock=session_lock)
             if args.action == 'macro':
                 # 步骤失败与未开始项都返回调用者，不用异常封套丢掉已完成的部分。
                 # 凭据不参加成功请求压缩，查询同一 request_id 永远不会触发重复执行。
@@ -874,10 +835,6 @@ def operate(args, directory):
                 raise ModificationRejected(f'{data["error"]}; see {run / "result.json"}')
             if data['status'] == 'uncertain':
                 raise OperationUncertain(f'{data.get("error", "Write verification failed")}; see {run / "result.json"}')
-            if args.action == 'modify' and catalog_call:
-                # 目录回读已由 Java 验证；此处仍要求完整结果，避免成功封套掩盖缺失字段。
-                catalog_content(data['catalog_before'], args.catalog_plan)
-                catalog_content(data['catalog'], args.catalog_plan)
             if output:
                 if not output.is_file() or Path(data['after']['session_path']).resolve() != output:
                     raise RuntimeError('Saved file/path was not confirmed')
@@ -888,26 +845,8 @@ def operate(args, directory):
                 result['request_result'] = str(run / 'result.json')
             if output:
                 result['output'] = str(output)
-            if args.action == 'discovery':
-                result['discovery'] = data['discovery']
-            elif args.action == 'save':
-                result['session_metadata'] = data['after']
-            elif catalog_call:
-                # 目录结果独立封装；最小会话元数据不能冒充旧 Inspector 的完整快照。
-                result['catalog'] = data['catalog']
-            else:
-                result['snapshot'] = data['after']
-            if args.action == 'modify':
-                result['modification'] = args.catalog_request
-                if data.get('snapshot_audit'):
-                    result.update(snapshot=data['after'], snapshot_diff=snapshot_diff(data['before'], data['after']))
-                if 'setter_attempts' in data:
-                    result['setter_attempts'] = data['setter_attempts']
-                if catalog_call:
-                    result['catalog_before'] = data['catalog_before']
-                    if data.get('snapshot_audit'):
-                        result['catalog_diff'] = catalog_diff(data['catalog_before'], data['catalog'], args.catalog_plan)
-            compact_request(state, run, action)
+            result['session_metadata'] = data['after']
+            compact_request(state, run, args.action)
             return result
         except ModificationRejected:
             # 宏已确认写入前拒绝，request 已清除活动标记；不把拒绝变成未知写入结果。
@@ -915,8 +854,8 @@ def operate(args, directory):
         except (OperationUncertain, OperationBusy):
             raise
         except BaseException as error:
-            # 请求执行器已经区分传输失败；这里只处理成功返回后发现的写入回读或保存核对失败。
-            if args.action in ('save', 'modify') and state.get('last_request_status') == 'ok':
+            # 请求执行器已经区分传输失败；这里只处理成功返回后发现的保存核对失败。
+            if args.action == 'save' and state.get('last_request_status') == 'ok':
                 finish_request(directory, state, 'uncertain', uncertain=True)
                 if isinstance(error, Exception):
                     raise OperationUncertain(str(error)) from error
@@ -926,10 +865,10 @@ def operate(args, directory):
 def main():
     """提供显式生命周期命令；每次调用结束不会自动关闭后台会话。"""
     if not sys.platform.startswith('linux'):
-        raise RuntimeError('Session prototype currently supports Linux only')
+        raise RuntimeError('Session runner currently supports Linux only')
     parser = argparse.ArgumentParser(description='Manage a persistent local STAR simulation server.')
     commands = parser.add_subparsers(dest='action', required=True)
-    for action in ['start', 'status', 'inspect', 'describe', 'read', 'modify', 'save', 'stop']:
+    for action in ['start', 'status', 'save', 'stop']:
         command = commands.add_parser(action)
         if action != 'start':
             command.add_argument('--session-id', required=True)
@@ -938,21 +877,12 @@ def main():
         if action == 'start':
             command.add_argument('input', type=Path)
             command.add_argument('--star', default='starccm+')
-            command.add_argument('--catalog-release', help='Expected release; detected from the selected executable when omitted')
+            command.add_argument('--release', help='Expected release; detected from the selected executable when omitted')
             command.add_argument('--port', type=int)
             command.add_argument('--project-dir', type=Path)
             command.add_argument('--debug', action='store_true')
         elif action == 'save':
             command.add_argument('--output', type=Path)
-        elif action == 'modify':
-            command.add_argument('--request', type=Path, required=True)
-            command.add_argument('--audit', action='store_true')
-            command.add_argument('--catalog', type=Path, required=True)
-            command.add_argument('--execution', type=Path, required=True)
-        elif action in ('describe', 'read'):
-            command.add_argument('--catalog', type=Path, required=True)
-            command.add_argument('--execution', type=Path, required=True)
-            command.add_argument('--request', type=Path, required=True)
         elif action == 'stop':
             command.add_argument('--discard', action='store_true')
     args = parser.parse_args()
@@ -960,34 +890,16 @@ def main():
         parser.error('--timeout must be positive and finite')
     if args.action == 'start' and args.port is not None and not 1024 <= args.port <= 65535:
         parser.error('--port must be between 1024 and 65535')
-    if args.action == 'modify':
-        # 请求校验在活动标记前完成；这里只接受共享目录属性或结构操作。
-        args.catalog_plan, args.catalog_request = prepare_catalog_modification(
-            args.catalog, args.execution, args.request)
-    elif args.action in ('describe', 'read'):
-        # 目录、成员指纹与请求校验在获取会话活动标记之前完成；无效输入不会污染会话。
-        args.catalog_plan, args.catalog_request = prepare_catalog_read(
-            args.catalog, args.execution, args.request, args.action)
-    # 新会话显式绑定；既有会话在持锁后使用保存的目标，不依赖新的 CLI 默认值。
-    # status 与显式 discard 不加载目录，以便目录损坏时仍能查询或清理本次服务。
     if args.action == 'start':
-        # 细分 CLI 与共享入口采用同一安装探测和目录分配，不再各自选择默认版本。
         from starbridge.core.service import Service
         result = Service().open_session(str(args.input.resolve()), star=args.star,
-            release=args.catalog_release, port=args.port, timeout=args.timeout,
+            release=args.release, port=args.port, timeout=args.timeout,
             project_dir=str(args.project_dir.resolve()) if args.project_dir else None,
             debug=args.debug)
     else:
         result = operate(args, session_directory(args.session_id))
         if args.action in ('status', 'stop'):
             result = public_session(result)
-    # 部分对象读取失败不意味着会话身份不确定；保留可用快照，并显式提示缺失内容。
-    if not result.get('snapshot', {}).get('inspection_complete', True):
-        print('StarBridge warning: Inspection is incomplete; check snapshot read_errors.',
-              file=sys.stderr)
-    if not result.get('catalog', {}).get('inspection_complete', True):
-        print('StarBridge warning: Catalog inspection is incomplete; check property errors.',
-              file=sys.stderr)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

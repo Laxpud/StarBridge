@@ -8,7 +8,7 @@
 
 依据：[需求文档](<StarBridge.md>) · [目标与当前差距快照](<docs/specs/spec-2026-11-10-10-07.md>) · [2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)。
 
-状态：按[基本哲学](<PHILOSOPHY.md>)在已有 `execute_macro` 增加本机 2612 可选网关，当前源码仍保留默认 Java 批处理和 31 个业务方法；见[执行引擎选择](<docs/tech/generic-execution.md#选择执行引擎>)及[实机验收](<docs/evidence/gateway-2612.md>)。下一阶段已规划[2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)（待执行，尚未改动源码；旧结构化层已在 `main` `7eaea1a` 打本地留档标签 `archive/structured-catalog`）。本轮仅更新仓库，不代表本地安装、发行或全部里程碑完成。
+状态：按[基本哲学](<PHILOSOPHY.md>)已完成[2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)的 **Phase 0**（移除旧结构化目录、运行时发现与独立 File Bridge 代码及 9.4 MiB 静态 JSON，业务方法由 31 个收敛至 21 个，旧实现留档于 `main` `7eaea1a` 标签 `archive/structured-catalog`）；默认执行引擎仍为 `java_batch`，2612 可选网关验收见[实机验收](<docs/evidence/gateway-2612.md>)。Phase 1–2 待执行；本轮仅更新 `dev` 仓库，不代表本地安装、发行或全部里程碑完成。
 
 ### 通用入口与直接执行
 
@@ -53,11 +53,11 @@
 - [ ] 按实际对象和操作提供必要的GUI对应信息；标准树路径不等于另一窗口的布局、选中项或缓存状态。
 - [ ] 核对并同步本里程碑影响的项目文档；当前交付的文档职责与入口见[技术文档](<docs/tech/index.md>)，后续实现变更仍需同步。
 
-### 2612 统一网关与架构瘦身（待执行）
+### 2612 统一网关与架构瘦身
 
-详细步骤、跨层依赖清单与验收门禁见[2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)；当前尚未改动源码。
+详细步骤、跨层依赖清单与验收门禁见[2612 统一网关与架构瘦身计划](<docs/plans/plan-2026-12-29-2612-unified-gateway-refactor.md>)。
 
-- [ ] Phase 0：剥离公用依赖（`read_json`、`java_literal`、`same_value`、`ModificationRejected`、`javadoc.py`），移除旧结构化目录、运行时发现与独立 File Bridge 代码及 9.4 MiB 静态 JSON，收敛 MCP/CLI 工具面并同步打包配置与文档。
+- [x] Phase 0：剥离公用依赖（`core/json_io.py`、`core/javadoc.py`、`java_runtime.py`、`session_bridge.py`），移除旧结构化目录、运行时发现与独立 File Bridge 代码及 9.4 MiB 静态 JSON，业务方法收敛至 21 个并同步打包配置与文档；152 项离线/2612 `ccmpython3` 单元测试、2612 `javac` 预编译检查及 `release_version.py` 全部通过。
 - [ ] Phase 1：本机 2612 会话纯代码步骤默认优先 `python_gateway`，`execute_recipe` 与工作记忆配方接入网关与 Python 配方，优化外部 GUI 空闲/显式释放体验。
 - [ ] Phase 2：补齐 `python_gateway` 可复用 Python 辅助模块机制与面向 2612 真实工作流的领域 `SKILL.md`，以真实 GUI 协同与后台任务完成端到端总耗时验收。
 

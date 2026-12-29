@@ -13,21 +13,20 @@ from .memory_safety import MEMORY_WRITE_POLICY
 ENTRY_TOOLS = frozenset({'expand_capabilities', 'query', 'execute'})
 MAX_RESULT_BYTES = 32768
 READ_METHODS = frozenset({
-    'get_contract', 'discover_installations', 'get_capabilities', 'search_api', 'read_api', 'search_guide', 'read_guide',
-    'find_objects', 'browse_tree', 'search_settings', 'relocate_object', 'describe_object',
-    'read_properties', 'inspect_session', 'session_status', 'get_execution', 'list_recipes',
+    'get_contract', 'discover_installations', 'search_api', 'read_api', 'search_guide', 'read_guide',
+    'session_status', 'get_execution', 'list_recipes',
     'search_memory', 'get_memory', 'get_memory_evidence', 'read_execution_artifact',
 })
 EXECUTE_METHODS = frozenset({
     'open_session', 'save_session', 'close_session', 'execute_macro', 'reconcile_execution',
-    'execute_recipe', 'record_memory', 'update_memory', 'modify_property', 'execute_operation',
+    'execute_recipe', 'record_memory', 'update_memory',
 })
 CAPABILITIES = {
     'work': {
         'summary': '接手或创建算例，用 Java／Python 网关或 Java 批处理宏连续工作，查凭据、保存或关闭。',
         'methods': ['discover_installations', 'open_session', 'execute_macro', 'get_execution',
                     'read_execution_artifact', 'session_status', 'save_session', 'close_session', 'reconcile_execution'],
-        'guidance': '宽范围设置读取优先一个或少量有界宏；不要先逐层 browse_tree/describe_object/read_properties 再用宏补漏。未知关系只做必要定位，明确后合并读取；已知少量属性才选结构化接口。已有格式、会话和可靠代码直接复用，不默认 get_capabilities 或完整契约。execute_macro/get_execution 默认 compact，超预算业务结果明示省略，需完整结果用 get_execution(result_view=full) 或材料窗口，不能为取正文重跑宏。任务结束报告 session_state.resources 中的驻留资源与保留原因；dirty/未知状态须用户决策，不自动保存或 discard。任意宏即使 effect=read 仍非沙箱，不等于 STAR 原生只读模式。',
+        'guidance': '宽范围设置读取优先一个或少量有界宏，把明确读取、判断、修改和回读集中到适当步骤。已有格式、会话和可靠代码直接复用，不默认获取完整契约。execute_macro/get_execution 默认 compact，超预算业务结果明示省略，需完整结果用 get_execution(result_view=full) 或材料窗口，不能为取正文重跑宏。任务结束报告 session_state.resources 中的驻留资源与保留原因；dirty/未知状态须用户决策，不自动保存或 discard。任意宏即使 effect=read 仍非沙箱，不等于 STAR 原生只读模式。',
     },
     'api': {
         'summary': '按需查实际安装的API签名、继承与用户指南中的操作前提、宏代码和版本说明。',
@@ -44,17 +43,10 @@ CAPABILITIES = {
         'methods': ['list_recipes', 'execute_recipe'],
         'guidance': 'list_recipes默认短索引；给recipe_id取得参数/适用性/依据，再按需include_source=true取得原始steps/imports/declarations。原样执行用execute_recipe保留参数校验；组合源码时处理步骤/helper/shared冲突并传当前参数，不重复研究已有代码。方法库不是STAR能力清单或固定前置。记忆方法先get_memory审阅、匹配修订，不照搬旧身份。网格/计算默认拒绝触发已有自动保存；返回不证明收敛。',
     },
-    'structured': {
-        'summary': '可选的对象发现、属性契约和结构化读写；不是使用 Java API 的必经步骤。',
-        'methods': ['get_capabilities', 'find_objects', 'browse_tree', 'search_settings',
-                    'relocate_object', 'describe_object', 'read_properties', 'modify_property',
-                    'execute_operation', 'inspect_session'],
-        'guidance': '适用于少量定位、已知属性或受控修改，不作为宽范围设置读取的默认路径。反复遍历节点仍只是在找读取目标时，应改用有界宏批量返回任务相关数据，而不是继续展开全树。只有选择结构化路径时才核对其版本支持，不能用get_capabilities作为宏的前置门槛。已有对象/契约可复用；写入须当前完整expected。保留错误和覆盖，不把未读取当未设置。',
-    },
     'reference': {
-        'summary': '明确需要时取得完整历史接口契约，不作为正常任务的固定前置调用。',
+        'summary': '明确需要时取得完整调用契约与执行引擎能力，不作为正常任务的固定前置调用。',
         'methods': ['get_contract'],
-        'guidance': '完整契约包含各业务域及默认值，内容较大；只需某个方法时直接按 methods 展开其格式。',
+        'guidance': '完整契约包含各业务域、执行引擎及默认值，内容较大；只需某个方法时直接按 methods 展开其格式。',
     },
 }
 
@@ -86,7 +78,7 @@ def entry_schema(method, schema):
             description='按需展开得到的业务方法名，不带 starbridge. 前缀；不是 Java 方法名。')
         properties['arguments']['description'] = '按选中方法的 arguments_schema 填写；省略或 null 等于空对象，不把字符串当作 arguments 对象，也不猜参数。'
     else:
-        properties['capabilities']['description'] = '明确选择 work（会话／宏）、api（资料）、memory（经验）、recipes（现成方法）、structured（可选结构化）或 reference（完整契约）；不按关键词自动激活。'
+        properties['capabilities']['description'] = '明确选择 work（会话／宏）、api（资料）、memory（经验）、recipes（现成方法）或 reference（完整契约）；不按关键词自动激活。'
         properties['methods']['description'] = '也可只选已知的业务方法名，避免取得整组说明；与 capabilities 合并去重。均省略则只返回简短能力索引。'
         for name in ('capabilities', 'methods'):
             for branch in properties[name].get('anyOf', [properties[name]]):

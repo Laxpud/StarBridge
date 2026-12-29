@@ -22,7 +22,7 @@ def request_identifier(value):
 
 
 def prepare(request_id, steps, parameters=None, imports=None, declarations='', intent='execute',
-            *, object_bindings=None, working_directory=None, engine='java_batch'):
+            *, working_directory=None, engine='java_batch'):
     """校验并冻结同一引擎的有序步骤；参数作为数据注入，不对代码作字符串模板替换。
 
     网关只接受 code，使用固定的私有会话子目录。Python 代码和参数不经过 Java 转换，
@@ -32,7 +32,7 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
     不会自动获得包装器的参数或输出容器。shared 只在本次代码步骤之间传递 Java 对象，
     result 只能存储明确的 JSON 值；完整宏未报告结果时明确保留这一边界。
     declarations 支持共享方法、内部类和字段，imports 支持当前安装的任意宏 API。
-    用户声明的初始化在身份与对象绑定通过后才开始，并单独记录 initialization；
+    用户声明的初始化在身份检查通过后才开始，并单独记录 initialization；
     任一步声明 mutate 时整个初始化阶段按 mutate 处理，全 read 则初始化也声明只读。
     effect 覆盖全部用户源码，不是执行器自动检测出的权限或副作用保证。
     """
@@ -41,9 +41,8 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
         raise ValueError(f'engine must be one of: {", ".join(ENGINES)}')
     if engine != 'java_batch' and working_directory is not None:
         raise ValueError('working_directory is only supported by java_batch')
-    if engine == 'python_gateway' and (imports not in (None, []) or declarations != ''
-                                       or object_bindings not in (None, [])):
-        raise ValueError('python_gateway does not support imports, declarations or object bindings')
+    if engine == 'python_gateway' and (imports not in (None, []) or declarations != ''):
+        raise ValueError('python_gateway does not support imports or declarations')
     if intent not in ('execute', 'explore'):
         raise ValueError('intent must be execute or explore')
     if not isinstance(steps, list) or not 1 <= len(steps) <= 200:
@@ -93,17 +92,6 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
         if not Path(working_directory).is_dir():
             raise ValueError('working_directory must be an existing directory')
         request['working_directory'] = str(Path(working_directory))
-    # 空绑定不进入旧请求指纹，保持无对象参数的既有请求可重放。
-    if object_bindings:
-        if not isinstance(object_bindings, list):
-            raise ValueError('Object bindings must be an array')
-        for entry in object_bindings:
-            if (not isinstance(entry, dict) or set(entry) != {'path', 'binding'}
-                    or not isinstance(entry['path'], list) or not 1 <= len(entry['path']) <= 64
-                    or any(type(part) not in (str, int) for part in entry['path'])
-                    or not isinstance(entry['binding'], dict)):
-                raise ValueError('Invalid internal object binding')
-        request['object_bindings'] = object_bindings
     # JSON 往返同时拒绝非有限数和非数据类型；限制源请求而不限制 STAR 对象种类。
     try:
         encoded = json.dumps(request, ensure_ascii=False, sort_keys=True, allow_nan=False)
@@ -118,7 +106,7 @@ def prepare(request_id, steps, parameters=None, imports=None, declarations='', i
             raise ValueError('python_gateway parameters must contain only JSON data')
     else:
         # 在占用请求标识和启动客户端之前检查 Java 数据构造边界（例如 signed 64-bit 整数）。
-        from starbridge.bridge.runner.modifier import java_literal
+        from starbridge.bridge.runner.java_runtime import java_literal
         java_literal(normalized['parameters'])
     normalized['fingerprint'] = hashlib.sha256(encoded.encode('utf-8')).hexdigest()
     return normalized
@@ -159,7 +147,7 @@ def execution_result(directory, request_id, state=None):
     activity = state.get('execution_activity', {}).get(identifier)
     if activity is None and engine in ('java_gateway', 'python_gateway'):
         # 已完成的网关请求可将活动记录移出会话状态。历史记录只补充展示，不用于解除未知写入。
-        from .catalog import read_json
+        from .json_io import read_json
         try:
             recorded = read_json(run / 'activity.json')
             if isinstance(recorded, dict) and isinstance(recorded.get('state'), str):

@@ -1,8 +1,8 @@
 # 文件 Bridge 原型
 
-[返回项目入口](../README.cn.md) · [技术文档](index.md) · [当前架构](architecture.md) · [当前工作](../../TODO.md)
+[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [当前工作](../../TODO.md)
 
-本页说明当前每次加载文件的兼容入口；历史实测版本、算例和结果见[文件验证记录](../evidence/bridge-file.md)。连续操作同一后台会话见[后台会话说明](bridge-session.md)。源码脚本保留为兼容入口；发行包另提供 `starbridge-file`、`starbridge-session` 和共享 JSON CLI，见[分发说明](../distribution.md#安装程序)。
+本页说明当前每次加载文件的兼容入口；历史实测版本、算例和结果见[文件验证记录](../evidence/bridge-file.md)。连续操作同一后台会话见[后台会话说明](../tech/bridge-session.md)。源码脚本保留为兼容入口；发行包另提供 `starbridge-file`、`starbridge-session` 和共享 JSON CLI，见[分发说明](../distribution.md#安装程序)。
 
 ## 读取算例对象与参数
 
@@ -58,8 +58,8 @@ Runner 对 STAR 子进程指定 `en_US.UTF-8`，并通过 `-nbuserdir` 把客户
 
 | 文件 | 职责 |
 |---|---|
-| [file_bridge.py](../../src/starbridge/bridge/runner/file_bridge.py) | 校验路径、生成宏、启动 STAR、记录日志、重新加载并核对旧快照、目录内容与输入摘要 |
-| [BridgeFileMacro.java](../../src/starbridge/bridge/java/BridgeFileMacro.java) | 调用 STAR Java API 读取对象快照、设置标量、另存文件并序列化结果 |
+| file_bridge.py（原 `src/starbridge/bridge/runner/file_bridge.py`） | 校验路径、生成宏、启动 STAR、记录日志、重新加载并核对旧快照、目录内容与输入摘要 |
+| BridgeFileMacro.java（原 `src/starbridge/bridge/java/BridgeFileMacro.java`） | 调用 STAR Java API 读取对象快照、设置标量、另存文件并序列化结果 |
 
 宏模板中的占位符由 Runner 填入，不能直接作为完整宏执行。输入由 STAR 自身加载，没有解析或修改 `.sim` 二进制格式。
 
@@ -67,4 +67,4 @@ Runner 对 STAR 子进程指定 `en_US.UTF-8`，并通过 `-nbuserdir` 把客户
 
 ## 已确认的范围
 
-既有验证结果与复现材料见[验证记录](../evidence/bridge-file.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](../evidence/bridge-file.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。

@@ -1,6 +1,6 @@
 # STAR-CCM+ 2612 统一网关与架构瘦身计划
 
-**状态：待执行计划，尚未改动源码**
+**状态：进行中（Phase 0 已完成并验收，Phase 1–2 待执行）**
 
 - 计划日期：2026-12-29
 - 工作分支：`dev`（删除旧模块前已在 `main` 基线 `7eaea1a` 创建本地留档标签 `archive/structured-catalog`）
@@ -46,7 +46,9 @@ GUI 协同场景与后台独立场景**统一**通过受管 `ccmpython3` 启动�
 
 每个阶段均按可验证交付结果验收，完成后再进入下一阶段。
 
-### Phase 0：瘦身与工具面收敛
+### Phase 0：瘦身与工具面收敛（已完成）
+
+**交付结果**：已按计划完成全部剥离、删除、接口收敛、打包清理与文档同步——共享工具迁至 `src/starbridge/core/json_io.py`、`src/starbridge/core/javadoc.py`、`src/starbridge/bridge/runner/java_runtime.py`（`java_literal`）与 `session_bridge.py`（`ModificationRejected`）；`src/starbridge/` 源码从 17,961 行（53 文件）降至 9,706 行（37 文件，-46.0%），Java 从 4,279 行（7 文件）降至 716 行（4 文件，-83.3%），移除约 9.4 MiB 静态 JSON 与 10 个 `structured` 方法（剩余 21 个业务方法、5 个能力组、1 个 `starbridge://contract` 资源承载 `capabilities`）；`objects.gui_locations` 已改用 `SimulationProcessNode` + `child_path` 脱离旧 `object_id` 依赖。验证通过：常规环境 + 2612 `ccmpython3` 共 152 项单元测试全部通过、2612 `javac` 模板编译通过、`scripts/release_version.py` 通过、8 篇旧技术文档归档至 `docs/archive/` 且活动文档审计零报错。
 
 **目标**：彻底移除在 2612 上失效的旧结构化层，保证通用主路径、2612 网关、文档检索与工作记忆全部测试通过，显著精简包体积与接口面。
 

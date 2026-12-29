@@ -1,10 +1,10 @@
 # 目录驱动的属性修改与结构操作
 
-[返回项目入口](../README.cn.md) · [技术文档](index.md) · [当前架构](architecture.md) · [目录描述与读取](catalog-runtime.md) · [旧 Modifier 契约](modifier.md) · [当前任务](../../TODO.md)
+[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [目录描述与读取](catalog-runtime.md) · [旧 Modifier 契约](modifier.md) · [当前任务](../../TODO.md)
 
 文件与后台会话的 `modify` 使用候选目录和人工执行映射修改已有属性，或执行目录声明的结构操作。属性映射包含标量与向量表达式或常量、用户场函数定义及布尔/枚举选项、重力向量、用户标签关联，体积平均报告的场函数引用和对象选择，边界当前常量标量/向量 Profile、有向自动源网格的有界标量尺寸，以及区域中已有二维或三维张量 Profile 的常量分量、方向轴向量和材料物性当前多系数方法的常量系数。结构操作支持已有二维或三维张量 Profile 的[方法切换](#张量-profile-方法切换)，以及已有材料物性的[常量与导热方法切换](#材料物性方法切换)。每次请求选择一个属性或一个操作，先核对条件与旧状态，再执行、回读并返回差异。实际验证状态见[验证范围](#验证范围与迁移边界)；创建、删除、重命名、模型切换和其他结构操作尚未实现。
 
-本页描述内部目录请求及独立文件／会话 Runner 用法。MCP 与共享 JSON CLI 使用 `modify_property` 或 `execute_operation`，对象引用和结果字段见[统一契约](mcp.md)。
+本页描述内部目录请求及独立文件／会话 Runner 用法。MCP 与共享 JSON CLI 使用 `modify_property` 或 `execute_operation`，对象引用和结果字段见[统一契约](../tech/mcp.md)。
 
 ## 使用方式
 
@@ -42,7 +42,7 @@ python3 bridge/runner/file_bridge.py modify 'Base.sim~' \
 
 `--output` 必须不存在，且父目录已存在；`--work-dir` 也必须是新目录。原输入只读，并在结束时核对 SHA256。失败时不生成成功摘要；若失败发生在另存后，输出文件可能已存在。
 
-会话模式先按[会话说明](bridge-session.md)连接已有服务或启动自有服务，再操作已加载的算例：
+会话模式先按[会话说明](../tech/bridge-session.md)连接已有服务或启动自有服务，再操作已加载的算例：
 
 ```bash
 python3 bridge/runner/session_bridge.py modify \
@@ -389,14 +389,14 @@ schema 6 属性写映射可通过 `write.preserved_properties` 指定额外的�
 准备阶段检查声明的条件并比较 `expected`。属性赋值核对单位、分量、枚举允许值或用户标签；方法切换核对源状态、当前选项与未活动目标方法的可读设置，再解析最终 setter 及参数。这一阶段不调用 setter。只有准备通过后才允许进入一次 `apply()`，随后按对应读取集合回读，检查目标身份、写入结果及必要关联项；启用快照审查时另外读取兼容 Inspector 快照。
 
 - `rejected` 表示宏确认在 setter 前拒绝。CLI 非零退出，后台会话保持 `ready`，可以重新读取后构造新请求。
-- 一旦进入 `apply()`，包括 setter 前再次检查条件在内的任何异常，以及后续回读或保存异常，都不归为准备阶段的 `rejected`。会话记录写入结果未确认；超时或中断也可能仍有客户端执行，按[会话失败处理](bridge-session.md#身份和失败处理)排查。不会自动重试或承诺回滚。
+- 一旦进入 `apply()`，包括 setter 前再次检查条件在内的任何异常，以及后续回读或保存异常，都不归为准备阶段的 `rejected`。会话记录写入结果未确认；超时或中断也可能仍有客户端执行，按[会话失败处理](../tech/bridge-session.md#身份和失败处理)排查。不会自动重试或承诺回滚。
 - 文件操作只有另存并独立加载后，旧快照和目录内容都一致，才生成成功 `summary.json`。
 
 `describe` 返回的 `writable` 只表示有写入实现，不能代替实际条件检查。当前条件覆盖重力模型存在性、新关联场函数的标量类型，以及张量布局、维数、当前分量方法和材料系数当前方法，方法切换另核对源状态、按相应发现规则选定的方法和目标方法设置。其他模型依赖、其他结构操作及跨对象事务仍待实现。
 
 ## 结果与差异
 
-会话修改成功结果包含 `modification`、`catalog_before` 和 `catalog`；MCP／Core 传 `audit=true` 或目录会话 CLI 加 `--audit` 时，另返回 `snapshot`、`catalog_diff` 和 `snapshot_diff`。完整快照不再是普通赋值的前置条件。文件入口仍保留快照重载核对，另有 `reopened_catalog_match`、`reopened_snapshot_match` 及 `input_unchanged`。文件入口默认保留宏、命令、日志与结果，计划和请求仅在内部调试模式另存；会话正常成功请求只留简短操作记录，调试或失败诊断的保留规则见[会话运行数据](bridge-session.md#运行数据与项目产物)。
+会话修改成功结果包含 `modification`、`catalog_before` 和 `catalog`；MCP／Core 传 `audit=true` 或目录会话 CLI 加 `--audit` 时，另返回 `snapshot`、`catalog_diff` 和 `snapshot_diff`。完整快照不再是普通赋值的前置条件。文件入口仍保留快照重载核对，另有 `reopened_catalog_match`、`reopened_snapshot_match` 及 `input_unchanged`。文件入口默认保留宏、命令、日志与结果，计划和请求仅在内部调试模式另存；会话正常成功请求只留简短操作记录，调试或失败诊断的保留规则见[会话运行数据](../tech/bridge-session.md#运行数据与项目产物)。
 
 配置了写入条件并准备成功时，`catalog_before.checks` 记录各项 `id`、`expected` 和 `actual`。这是准备阶段通过的检查记录，不是全部模型状态报告，也不表示修改后的条件仍成立。
 
@@ -420,8 +420,8 @@ Base Size 的实测范围为严格大于零。未适配的 input、无法预览�
 
 ## 兼容入口与格式版本
 
-schema 1 修改与 `set-scalar` 已删除，原能力对应见[迁移说明](modifier.md)。底层 Runner 的修改必须提供 `--catalog/--execution`；MCP 使用[统一对象入口](mcp.md)。文件与会话版本选择见[版本说明](catalog-versions.md)。属性请求为 schema 2，结构操作请求为 schema 3；执行映射格式及旧版兼容规则统一见[人工执行映射](catalog-runtime.md#人工执行映射)。
+schema 1 修改与 `set-scalar` 已删除，原能力对应见[迁移说明](modifier.md)。底层 Runner 的修改必须提供 `--catalog/--execution`；MCP 使用[统一对象入口](../tech/mcp.md)。文件与会话版本选择见[版本说明](catalog-versions.md)。属性请求为 schema 2，结构操作请求为 schema 3；执行映射格式及旧版兼容规则统一见[人工执行映射](catalog-runtime.md#人工执行映射)。
 
 ## 验证范围与迁移边界
 
-既有验证结果与复现材料见[验证记录](../evidence/catalog-modifier.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](../evidence/catalog-modifier.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
-from starbridge.tools.catalog.javadoc import Element, Page, installation_version
+from .javadoc import Element, Page, installation_version
 
 
 MAX_RESPONSE_BYTES = 32768
@@ -647,7 +647,7 @@ def documentation(installation=None, session_id=None, factory=Documentation):
         raise ValueError('Provide exactly one of installation or session_id')
     if session_id is None:
         return factory(installation)
-    from .catalog import read_json
+    from .json_io import read_json
     from .session_store import session_directory, session_version
     state = read_json(session_directory(session_id) / 'session.json')
     executable = Path(state['star']).resolve()
