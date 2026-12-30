@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### 移除
+
+- 移除跨仓库推送的 Vibekits 市场同步工作流（`.github/workflows/release-vibekits.yml`）与脚本（`scripts/sync_vibekits_release.py`）；市场快照改由 `Laxpud/my-awesome-vibekits` 从正式 GitHub Release 集中拉取同步。
+
 ## [0.2.0] - 2026-12-30
 
 ### 破坏性变更

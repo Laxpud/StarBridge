@@ -26,7 +26,7 @@ Python 生产代码统一位于 `src/starbridge/`（含内置辅助包 `src/star
 
 Python 要求 3.11+，普通 CLI 使用标准库；MCP extra 声明 SDK `2.3.0` 和 JSON Schema 依赖。STAR 安装、许可证、本机 Javadoc 与 Java 编译条件见[架构依赖](architecture.md#源码对应关系)。`my-awesome-vibekits` 仓库维护聚合 catalog 和三端（Codex / Claude Code / DSH）市场索引，不复制这里的业务源码；Antigravity 当前直接从本地检出目录原生安装，尚未纳入 Vibekits 市场同步。
 
-## DSH 本地安装与发布自动化
+## 本地安装与版本发版
 
 [本地安装脚本](../../scripts/dsh_local_install.py)将当前工作区打包为独立快照并安装到指定 DSH profile；使用和快照保留规则见[用户安装说明](../distribution.md#deepseek-harness)。[Antigravity 本地安装脚本](../../scripts/antigravity_local_install.py)将最小运行时文件集暂存到干净目录、运行 `agy plugin validate --strict` 并调用 `agy plugin install`（避免 `agy plugin install .` 复制 `.git/` 或本地 `outputs/`），详见[Antigravity 安装说明](../distribution.md#antigravity)。两者均不更新市场，也不提交、推送或创建发布。
 
@@ -41,17 +41,9 @@ python3 scripts/release_version.py --set 0.2.1    # 只准备本地版本修改
 
 [版本脚本](../../scripts/release_version.py)核对并修改 Python 包版本、DSH 包、Codex / Claude Code / Antigravity 插件 manifest 及 Registry 版本与依赖 pin，不执行 Git 操作。它不改写历史记录，也不自动调整本文和用户安装说明中带版本号的示例；发布前须人工检查这些说明、更新仍指当前版本的示例，并确认 `uv.lock` 与打包结果。确认差异后，提交及推送仍需维护者明确操作。
 
-### 通过 GitHub Actions 创建发布并提出市场更新
+### 发布 GitHub Release 与 Vibekits 市场同步
 
-[发布工作流](../../.github/workflows/release-vibekits.yml)提供两种入口：在 GitHub 上对已推送的 `main` 手动运行工作流（按当前版本创建 `vX.Y.Z` GitHub Release），或在仓库已有的正式 GitHub Release 发布时自动运行。手动运行前先确认版本、源码和发布范围；**创建 GitHub Release 是公开发布操作**，该流程不发布 npm／PyPI 包。已有 tag 但没有 Release 时不会自动接管；源码 checkout、发布 tag 和远端 `main` 必须指向同一完整提交；流程在多个关键步骤复核 `main`，发现变化即中止，但不能与远端并发推送形成原子事务。
-
-工作流使用正式 Release 的 `publishedAt` 和 Release URL 作为绑定版本、提交的发布时间和证据，调用市场已有的 `--fetch-external --plugin starbridge --release-info` 预览并写入，然后运行市场既有检查；成功后只提交 catalog 和三份生成目录到新分支，并向 Vibekits 提交 PR，不自动合并。已发布版本（如 `0.1.2`）绑定固定提交；合入后续变更准备新发布时应先提升版本号，不能把新提交当成同一旧版本重新发布。市场来源使用 `main`，因此如果发布后 StarBridge `main` 已前进，不能重试并假装同步旧版本；需先按实际发布状态处理。若发布成功但 PR 步骤失败，Release 不会自动撤销；先检查 Actions 日志、市场分支和 PR，再排除原因后重试，避免重复创建或覆盖。
-
-启用前须完成以下配置：
-
-1. Vibekits 远端 `main` 必须包含支持 `--release-info`、逐版本历史检查和待补拒写的市场同步器；本工作流在创建 Release 前会检查参数是否存在，但不能代替核对远端的实际实现。
-2. 在 StarBridge 仓库配置 Actions secret `VIBEKITS_SYNC_TOKEN`，使用仅限 Vibekits 仓库、具备 `Contents: read/write` 和 `Pull requests: read/write` 的细粒度 personal access token，并确认市场仓库策略允许创建 PR。工作流自身的 `GITHUB_TOKEN` 用于 StarBridge Release；不要将 token 写入仓库或日志。
-3. 两仓库的工作流和市场同步器须分别提交并推送后才会在 GitHub 运行。未经实际触发与检查，不应声称 PR、权限、市场同步或客户端升级已经验证。
+正式版本合入 `main`、推送不可变 `vX.Y.Z` tag 并发布正式 GitHub Release（`vX.Y.Z` 与远端 `main` 指向同一完整提交）后，聚合市场仓库 `Laxpud/my-awesome-vibekits` 通过其集中同步工作流自动读取 Release 的 `publishedAt` 与 URL，回填 Codex、Claude Code 和 DSH 三端目录并提交待审阅 PR。本仓库不再维护跨仓同步工作流或 `VIBEKITS_SYNC_TOKEN`。已发布版本绑定固定提交；合入后续变更准备新发布时应先提升版本号，不能把新提交当成同一旧版本重新发布。
 
 ## 发布准备
 

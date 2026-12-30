@@ -6,6 +6,10 @@ Public user-facing release notes in reverse chronological order.
 
 ## [Unreleased]
 
+### Removed
+
+- Remove the cross-repository Vibekits release sync workflow (`.github/workflows/release-vibekits.yml`) and script (`scripts/sync_vibekits_release.py`); marketplace updates are now pulled centrally by `Laxpud/my-awesome-vibekits` from published GitHub Releases.
+
 ## [0.2.0] - 2026-12-30
 
 ### Breaking Changes
