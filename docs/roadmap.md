@@ -1,6 +1,6 @@
 # 路线图
 
-[返回项目入口](../README.zh-CN.md)
+[返回项目入口](../README.zh-CN.md) · [文档入口](index.md)
 
 ## 已完成里程碑
 
@@ -22,7 +22,7 @@
 
 ## 当前里程碑
 
-[按最新需求重构 AI 宏工作流](<../TODO.md>)：2612 统一网关与架构瘦身 Phase 0–2 已完成（见[归档计划](<archive/plan-2026-12-29-2612-unified-gateway-refactor.md>)与[ADR 0003](<adr/0003-2612-unified-python-gateway.md>)），当前聚焦多样真实生产任务验证与发版准备。任务详情只在 TODO 维护；下列 Backlog 候选均为未承诺项，不自动进入当前阶段。
+[按最新需求重构 AI 宏工作流](<../TODO.md>)：2612 统一网关与架构瘦身 Phase 0–2 已完成（见[归档计划](<archive/plan-2026-12-29-2612-unified-gateway-refactor.md>)与[ADR 0003](<adr/0003-2612-unified-python-gateway.md>)），当前聚焦多样真实生产任务验证与恢复边界。任务详情只在 TODO 维护；下列 Backlog 候选均为未承诺项，不自动进入当前阶段。
 
 ## Backlog
 
@@ -54,11 +54,11 @@
 
 价值：提供固定 PyPI 发行版本与官方 MCP Registry 标准发现入口。
 
-当前状态：本地 wheel/DSH 打包与自动化同步脚本已就绪，但 PyPI、正式 Git Release tag 与 MCP Registry 尚未公开发布；外部发布需另行授权，详见[发行包与插件维护](tech/distribution.md#发布准备)。
+当前状态：各渠道发布状态统一维护在[发版与渠道流程](releasing.md#2-分发渠道与发布状态)，PyPI 与 MCP Registry 外部发布须另行授权，详见[发布准备](releasing.md#发布准备)。
 
 ### 已取消方向（归档留痕）
 
 <a id="目录覆盖扩展与版本演进"></a>
 <a id="覆盖范围与版本验证"></a>
 
-旧静态属性目录、运行时 Bean 发现与独立 File Bridge 的扩展候选已按 [ADR 0003](<adr/0003-2612-unified-python-gateway.md>) 正式取消，对应代码、9.4 MiB 静态 JSON 与 10 个结构化方法已在 Phase 0 从主干移除（完整源码留档于本地标签 `archive/structured-catalog`）。旧归档说明保留在 `docs/archive/`（[运行时发现](archive/runtime-discovery.md)、[目录修改](archive/catalog-modifier.md)、[版本说明](archive/catalog-versions.md)）。
+旧静态属性目录、运行时 Bean 发现与独立 File Bridge 的扩展候选已按 [ADR 0003](<adr/0003-2612-unified-python-gateway.md>) 正式取消，对应代码、9.4 MiB 静态 JSON 与 10 个结构化方法已在 Phase 0 从主干移除（完整源码留档于标签 `archive/structured-catalog`，提交 `7eaea1a`）。旧归档说明保留在 `docs/archive/`（[运行时发现](archive/runtime-discovery.md)、[目录修改](archive/catalog-modifier.md)、[版本说明](archive/catalog-versions.md)）。

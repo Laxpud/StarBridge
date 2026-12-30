@@ -1,6 +1,6 @@
 # STAR 会话接入
 
-[返回项目入口](../../README.zh-CN.md) · [技术文档](index.md) · [当前架构](architecture.md) · [MCP 契约](mcp.md)
+[返回项目入口](../../README.zh-CN.md) · [技术文档](index.md) · [当前架构](architecture.md) · [MCP 契约](../reference.md)
 
 StarBridge 优先连接与目标算例匹配的本机 STAR GUI／服务器；可见候选均完成核对且没有匹配时，才启动自有后台服务并直接加载原算例。探测未完成不会被解释为没有已有会话。连接与生命周期操作不自动保存，也不创建 `working.sim` 或备份副本；通用宏及 STAR 既有自动保存的边界见[通用执行](<generic-execution.md#修改保存与探索的边界>)。本机 2612 会话上的纯代码宏与多数内置配方默认复用会话专属 `python_gateway`（支持 `java_gateway`）；完整 Java 宏、指定工作目录及旧版本（2602/2510）使用临时批处理客户端。客户端退出或网关退役后 STAR 服务继续运行。
 
@@ -29,7 +29,7 @@ MCP `open_session` 或共享 CLI 的参数示例：
 
 显式从零创建使用 `open_session(create=true, project_dir=...)`，不传 `input`。该模式通过 `-server -new` 创建自有空算例，不复用其他会话、不复制文件、不自动保存。新建服务时，实测版本 2612 的启动器用 `-assignport`，旧版仍用 `-port`；加入已有服务一律用 `-port`。后续在同一会话中执行[通用步骤](<generic-execution.md#选择执行引擎>)。
 
-源码会话 CLI 示例（`start` 可选 `--release` / `--build` 核对版本预期）：
+源码会话 CLI 示例（`start` 可选 `--release` 核对版本预期；`build` 预期核对通过 MCP / JSON CLI 的 `open_session` 传入）：
 
 ```bash
 python3 bridge/runner/session_bridge.py start '/absolute/case.sim' \
@@ -49,7 +49,7 @@ python3 bridge/runner/session_bridge.py save --session-id SESSION_ID \
 1. 当会话首次派发需要 `python_gateway`（本机 2612 纯代码与多数内置配方默认）或 `java_gateway` 的请求时，按需启动所选安装的 `ccmpython3`。它通过 `-host localhost -port P -batch pygateway -pygatewayport 0 -noexit` 加入当前服务，不要求 GUI 预装宏，不使用 GUI 自身的 Console 或任意现存网关。只从自建客户端的管道取得握手，核对私有配置目录和端口，读取后移除认证文件。控制通道、调试日志和结果不传递握手内容；业务代码及自行写入的输出仍由调用者负责。
 2. 同一用户、运行根和会话的 CLI／MCP 调用可交替复用。控制端从 Linux 本地套接字核对对端 UID、PID 和进程身份；工作进程核对会话世代、当前请求、指纹和控制端身份。每次派发前重新确认服务进程、STAR 版本、端口、Simulation key 和路径。GUI 另存导致路径不一致时拒绝本次代码，重新核实目标和绑定后再继续。
 3. 派发前持久登记，工作进程取得同一会话锁的副本后才能执行。调用者消失不会让另一个请求插队。`gateway_returned` 表示本次同步调用已结束，不是工作进程退出；会话保留最近请求及未决、已审阅的活动依据，普通历史活动可从请求目录的 `activity.json` 读取。传输中断不自动重发；即使工作进程已退出，也要检查批处理进程组，不能据此认定发给 STAR 的写入没发生。
-4. **空闲自动释放与显式即时释放**：外部 GUI 会话默认空闲 **5 秒**（此前为 8 秒）、自有后台默认空闲 **300 秒**后开始释放专属网关，下次按需重建；优先级为会话级 `open_session(..., gateway_idle_seconds=...)` > 环境变量 `STARBRIDGE_GUI_GATEWAY_IDLE_SECONDS` / `STARBRIDGE_OWNED_GATEWAY_IDLE_SECONDS` > 上述默认值（非正数、`NaN`、`inf` 均拒绝）。除空闲释放外，也可随时调用 `release_gateway(session_id)` 或在 `execute_macro` / `execute_recipe` 中传 `release_gateway=true` 立即释放网关并回收 JVM 内存，**不关闭原 GUI 或 STAR 服务、不保存、不放弃未保存改动**；空闲时重复调用保持幂等（`was_running=false`）。改用独立客户端、重新探测已登记会话、显式保存或关闭时也先释放网关。GUI 期间可能显示 `Batch Running`，部分操作暂时不可用；会话锁不能阻止人在 GUI 中修改目标。需要断开外部会话绑定时用 `close_session`。
+4. **空闲自动释放与显式即时释放**：外部 GUI 会话默认空闲 **5 秒**、自有后台默认空闲 **300 秒**后开始释放专属网关，下次按需重建；优先级为会话级 `open_session(..., gateway_idle_seconds=...)` > 环境变量 `STARBRIDGE_GUI_GATEWAY_IDLE_SECONDS` / `STARBRIDGE_OWNED_GATEWAY_IDLE_SECONDS` > 上述默认值（非正数、`NaN`、`inf` 均拒绝）。除空闲释放外，也可随时调用 `release_gateway(session_id)` 或在 `execute_macro` / `execute_recipe` 中传 `release_gateway=true` 立即释放网关并回收 JVM 内存，**不关闭原 GUI 或 STAR 服务、不保存、不放弃未保存改动**；空闲时重复调用保持幂等（`was_running=false`）。改用独立客户端、重新探测已登记会话、显式保存或关闭时也先释放网关。GUI 期间可能显示 `Batch Running`，部分操作暂时不可用；会话锁不能阻止人在 GUI 中修改目标。需要断开外部会话绑定时用 `close_session`。
 
 ## 任务结束时的资源说明
 
@@ -100,4 +100,4 @@ python3 bridge/runner/session_bridge.py save --session-id SESSION_ID \
 
 - **STAR-CCM+ 2612（当前主路径）**：普通 GUI 接入与释放、后台批量工作流、默认 `python_gateway` 与内置 `cfd` 辅助模块、三引擎同字段计时、10 万 `double[]` 批量传输、驻留内存回收及超时/异常恢复的实际测量与范围见[2612 网关验收](<../evidence/gateway-2612.md>)。
 - **STAR-CCM+ 2602 / 2510（批处理兼容路径）**：后台新建、多实例端口发现、连续宏操作、完整源宏与 JAR 加载、GUI 接入与失败恢复的历史实测记录集中保留在[历史任务依据](<../evidence/generic-execution.md>)（早期工具与检查记录见[早期会话检查记录](<../evidence/generic-execution.md#早期会话检查记录>)），不将旧阶段运行记录直接推广为全版本或全异常路径已覆盖。
-- **未覆盖边界**：当前受管会话接入仅支持 Linux；并发状态变化、未知活动拒绝和未决预算等部分防御分支主要经离线单测与源码复核覆盖，且执行成功只证明操作路径完成，不认证仿真收敛或物理结果正确。当前公开接口与能力以[MCP 契约](<mcp.md>)为准，剩余未完成项见[当前实际证据与未完成项](<generic-execution.md#当前实际证据与未完成项>)。
+- **未覆盖边界**：当前受管会话接入仅支持 Linux；并发状态变化、未知活动拒绝和未决预算等部分防御分支主要经离线单测与源码复核覆盖，且执行成功只证明操作路径完成，不认证仿真收敛或物理结果正确。当前公开接口与能力以[MCP 契约](<../reference.md>)为准，剩余未完成项见[当前实际证据与未完成项](<generic-execution.md#当前实际证据与未完成项>)。

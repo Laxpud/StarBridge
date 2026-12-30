@@ -76,10 +76,12 @@ For standalone wheel, `starbridge-mcp`, or JSON CLI setup without a plugin, see 
 | --- | --- |
 | [Installation & Harness Setup](docs/distribution.md) | Plugin install for Codex / Claude Code / DSH / Antigravity, standalone CLI/MCP setup, timeouts |
 | [Usage Guide](docs/usage.md) | Day-to-day workflows, engine selection, helpers, recipes, and failure recovery |
+| [MCP & CLI Reference](docs/reference.md) | 3 entry tools, 22 business methods, 32 KiB pagination, artifact reading, and JSON CLI |
 | [STAR-CCM+ Workflow Skill](skills/starbridge-starccm/SKILL.md) | Domain instructions, common STAR-CCM+ traps, and GUI release rules |
-| [Technical Docs](docs/tech/index.md) | Architecture, 22-method MCP/CLI contract, 2612 gateway lifecycle, and packaging |
+| [Technical Docs](docs/tech/index.md) | Architecture, 2612 gateway lifecycle, generic execution, packaging, and local dev checks |
 | [Changelog](CHANGELOG.md) | User-facing changes and breaking migrations |
 | [Current Work & Roadmap](TODO.md) | Active milestone status; future backlog in [docs/roadmap.md](docs/roadmap.md) |
+| [Documentation Index](docs/index.md) | Complete index of active docs, requirements spec, releasing guide, ADRs, and archives |
 
 ## Contributing
 

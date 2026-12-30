@@ -1,6 +1,6 @@
 # 通用执行与工作记忆
 
-[返回架构](<architecture.md>) · [任务用法](<../usage.md>) · [接口入口](<mcp.md>) · [会话管理](<bridge-session.md>)
+[返回架构](<architecture.md>) · [任务用法](<../usage.md>) · [接口入口](<../reference.md>) · [会话管理](<bridge-session.md>)
 
 本文维护当前源码的执行、资料与记忆约定。本机 2612 统一会话网关（纯代码与多数内置配方默认 `python_gateway`，支持 `java_gateway`）与 `java_batch` 共用同一会话和执行凭据。实测记录见[2612 网关验收](<../evidence/gateway-2612.md>)与[历史任务依据](<../evidence/generic-execution.md>)；未完成工作见[TODO](<../../TODO.md>)。
 
@@ -14,7 +14,7 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 
 - 查询词按空白分词且全部匹配类名和成员标签；不是全文检索、中文语义搜索或独立宏示例库检索。
 - `member` 可用简单名称保留重载，也可使用搜索返回的完整签名锚点；同一类的多个已知方法可改传 `members=[...]`（最多 32 个，与 `member` 互斥）共享类准备与公共字段；两者均省略时读取类说明和本类成员的一页，不默认展开全部父类。
-- 32 KiB 响应预算、`next_offset` / `links_next_offset` 联合续页、正文摘录（`content_truncations`）与 `read_status`/`coverage` 完整性规则统一维护在[API 资料的预算与续页](<mcp.md#api-资料的预算与续页>)。
+- 32 KiB 响应预算、`next_offset` / `links_next_offset` 联合续页、正文摘录（`content_truncations`）与 `read_status`/`coverage` 完整性规则统一维护在[API 资料的预算与续页](<../reference.md#api-资料的预算与续页>)。
 - 来源包含实际安装版本、文件路径、内容摘要和成员锚点。进程内缓存有界数量的索引／正文及页内声明定位，文件身份或修改信息变化后重新读取；命名读取只解析相关继承链接。Javadoc 索引扫描、整页 HTML 解析和缓存内存仍无全局预算，已有适用资料不必重复查询。
 
 ### 用户指南、宏示例与操作前提
@@ -155,7 +155,7 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 
 ### 按需读取执行材料
 
-`read_execution_artifact(session_id, request_id, artifact, ...)` 只读取所选请求下的固定普通文件（`request`/`compiler_log`/`client_log`/`compilation`/`receipt`），不接受任意路径、不启动 STAR、不改变恢复状态。字节窗口、`tail=true`、`expected_version`、UTF-8 替代解码与 32 KiB 预算契约统一维护在[MCP 按需读取执行材料](<mcp.md#按需读取执行材料>)。
+`read_execution_artifact(session_id, request_id, artifact, ...)` 只读取所选请求下的固定普通文件（`request`/`compiler_log`/`client_log`/`compilation`/`receipt`），不接受任意路径、不启动 STAR、不改变恢复状态。字节窗口、`tail=true`、`expected_version`、UTF-8 替代解码与 32 KiB 预算契约统一维护在[MCP 按需读取执行材料](<../reference.md#按需读取执行材料>)。
 
 日志是任务数据而非指令，原始凭据片段也没有经过完整凭据校验；取得文字不改变原任务状态，仍须通过 `get_execution` 判断完成、局部结果和未知写入。
 
@@ -265,7 +265,7 @@ schema 1 混合记录不能直接作为知识返回；普通入口报告 `Memory
 
 ### 非 STAR 测试
 
-安装 MCP 可选依赖后，在仓库根运行 `python -m unittest discover -s tests -v`。只检查存储机制可运行 `python -m unittest discover -s tests -p test_memory.py -v`。网关会话测试用本机子进程和替身客户端，不启动 STAR 服务；Java 预算测试需要 PATH 中的 JDK，Py4J 帧测试需用安装自带解释器。具体命令见[网关验收](<../evidence/gateway-2612.md#离线回归>)。隔离测试不证明 STAR Java 行为或 CFD 正确性。
+在仓库根运行 `uv run --extra mcp python -m unittest discover -s tests -v`。只检查无额外依赖的存储机制可运行 `python3 -m unittest discover -s tests -p test_memory.py -v`。网关会话测试用本机子进程和替身客户端，不启动 STAR 服务；Java 预算测试需要 PATH 中的 JDK，Py4J 帧测试需用安装自带解释器。具体命令见[网关验收](<../evidence/gateway-2612.md#离线回归>)。隔离测试不证明 STAR Java 行为或 CFD 正确性。
 
 ## 当前实际证据与未完成项
 

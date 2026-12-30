@@ -1,6 +1,6 @@
 # 使用 StarBridge 完成算例任务
 
-适用范围：当前源码接口（本机 2612 默认 `python_gateway`、内置 `cfd` 与本地 `.py` 辅助模块 `helpers`、Python 内置/记忆配方、显式 `release_gateway`、精简结果视图与资源摘要）；实机验收记录见[2612 网关验收](<evidence/gateway-2612.md>)与[历史任务依据](<evidence/generic-execution.md>)。先按[安装与接入说明](<distribution.md>)连接 MCP；完整字段见[接口文档](<tech/mcp.md>)与按需契约。示例只展示格式，不表示已经在读者算例上执行。
+适用范围：当前源码接口（本机 2612 默认 `python_gateway`、内置 `cfd` 与本地 `.py` 辅助模块 `helpers`、Python 内置/记忆配方、显式 `release_gateway`、精简结果视图与资源摘要）；实机验收记录见[2612 网关验收](<evidence/gateway-2612.md>)与[历史任务依据](<evidence/generic-execution.md>)。先按[安装与接入说明](<distribution.md>)连接 MCP；完整字段见[接口文档](<reference.md>)与按需契约。示例只展示格式，不表示已经在读者算例上执行。
 
 ## 接手一个已有算例
 
@@ -30,7 +30,7 @@
 
 **准备：**明确当前对象、单位/坐标系、允许的操作与输出范围；优先复用已有可靠代码。连续体、模型、材料等设置读取，组织一个或少量有界宏集中完成；需要依据新信息判断时保留分轮，不为了合并而扩大范围。
 
-已有方法可先用 `list_recipes()` 取得短索引，再用 `list_recipes(recipe_id="solver.status", include_source=true)` 读取选中方法的参数、依据及原始 `source.steps/imports/declarations`。原样执行用 `execute_recipe` 保留参数校验；修改或组合源码后用 `execute_macro`，注意 helper、步骤名和 `shared` 冲突，参数契约不是本次绑定值。已有完整 Java 宏继续通过 `macro.entry_source/entry_class` 原样复用；不需要将每个业务功能封装成新的工具。
+已有方法可先用 `list_recipes()` 取得短索引，再用 `list_recipes(recipe_id="solver.status", include_source=true)` 读取选中方法的参数、依据及原始 `source.steps/imports/declarations/python_steps`。原样执行用 `execute_recipe` 保留参数校验；修改或组合源码后用 `execute_macro`，注意 helper、步骤名和 `shared` 冲突，参数契约不是本次绑定值。已有完整 Java 宏继续通过 `macro.entry_source/entry_class` 原样复用；不需要将每个业务功能封装成新的工具。
 
 **操作：**通过 `starbridge.execute` 调用 `execute_macro`，把相关读取、条件判断、修改和回读组织为步骤。现成方法适用时可调用 `execute_recipe`，但方法列表不是能力上限。`python_gateway` 支持通过 `helpers` 参数直接加载内置 `"cfd"` 辅助包与本地 `.py` 辅助脚本；完整 Java 宏可通过 `macro.entry_source/entry_class` 原样附带显式辅助源码/JAR（仅 Java 纯 `code` 步骤暂不提供顶层 `sources/classpath` 参数），详见[完整宏用法](<tech/generic-execution.md#原样复用完整宏与辅助源码>)。
 

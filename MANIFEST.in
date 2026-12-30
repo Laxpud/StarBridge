@@ -1,5 +1,5 @@
 # 源码发行包保留安装说明与工作流；不收集用户算例、运行结果或本机配置。
-include README.md README.zh-CN.md LICENSE pyproject.toml StarBridge.md TODO.md
+include README.md README.zh-CN.md LICENSE pyproject.toml TODO.md
 include starbridge.py interfaces/mcp_server.py interfaces/requirements.txt
 include bridge/runner/session_bridge.py
 recursive-include docs *.md

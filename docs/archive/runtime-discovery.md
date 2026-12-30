@@ -1,6 +1,6 @@
 # 运行时对象树与属性发现
 
-[返回项目入口](../../README.zh-CN.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [MCP 与共享 JSON CLI](../tech/mcp.md) · [行为规格](spec-2026-10-30-12-24.md)
+[返回项目入口](../../README.zh-CN.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [MCP 与共享 JSON CLI](../reference.md) · [行为规格](spec-2026-10-30-12-24.md)
 
 发现入口从当前连接的算例枚举实际对象和 Bean 属性，再用通用规则、官方 Javadoc 声明及成员指纹生成读取计划。Agent 无需先知道人工目录的 `type_id`；新增同类属性也不必逐项添加手工定位映射。它不复刻 GUI，不执行网格或求解。
 
@@ -27,7 +27,7 @@ MCP 工具使用 `starbridge.` 前缀，JSON CLI 使用下表原名。所有调�
 
 ## 导航、描述、读取
 
-先连接或打开工作会话，方式见[后台会话](../tech/bridge-session.md)或 [MCP 说明](../tech/mcp.md)。用以下 JSON 调用 `browse_tree`：
+先连接或打开工作会话，方式见[后台会话](../tech/bridge-session.md)或 [MCP 说明](../reference.md)。用以下 JSON 调用 `browse_tree`：
 
 ```json
 {"session_id": "<returned session_id>", "limit": 100}

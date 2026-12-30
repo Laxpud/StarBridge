@@ -14,7 +14,7 @@
 
 2026-11-05 的 STAR 2602 / Build 21.02.007 后台操作已完成：从零创建空算例，在一次约 6.1 秒的客户端调用中创建用户场函数、读取定义并导出 CSV，查询及重复提交均返回同一凭据，随后显式另存并关闭本次自建会话。原始结果：[三步执行](<../../outputs/requirements-first/field-workflow/02-execute_macro.json>)、[请求重放](<../../outputs/requirements-first/field-workflow/04-execute_macro.json>)、[保存](<../../outputs/requirements-first/field-workflow/05-save_session.json>)。随后已重新加载并[读到保存的定义](<../../outputs/requirements-first/reload-02-execute_macro.json>)；该方法已作为单次观察记忆保存，并根据官方文档[修正程序名及查找副作用约束](<../../outputs/requirements-first/memory-update.json>)，没有为记忆另行启动验证。[该阶段 MCP 握手与记忆检索](<../../outputs/requirements-first/mcp-handshake.json>)通过，当时发布22个工具。这些是本机运行产物，不随包提供。
 
-随后在同一安装从零建立了独立的 0.01 × 0.001 × 0.001 m 层流液体通道；各阶段之间保持同一个后台会话，不触碰用户原算例。该阶段的[实际 stdio MCP 枚举、契约／方法查询和记忆检索](<../../outputs/requirements-first/mcp-gui-location-handshake.json>)包含24个工具及8个现成方法；这些是历史接口依据，不是当前默认列表。当前已改为[三个稳定入口与按需格式](<../tech/mcp.md#按需取得调用格式>)，下方保留实际任务范围。
+随后在同一安装从零建立了独立的 0.01 × 0.001 × 0.001 m 层流液体通道；各阶段之间保持同一个后台会话，不触碰用户原算例。该阶段的[实际 stdio MCP 枚举、契约／方法查询和记忆检索](<../../outputs/requirements-first/mcp-gui-location-handshake.json>)包含24个工具及8个现成方法；这些是历史接口依据，不是当前默认列表。当前已改为[三个稳定入口与按需格式](<../reference.md#按需取得调用格式>)，下方保留实际任务范围。
 
 | 实际任务 | 结果与证据 |
 | --- | --- |

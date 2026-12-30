@@ -1,6 +1,6 @@
 # 当前架构
 
-[返回技术入口](<index.md>) · [日常使用](<../usage.md>) · [需求](<../../StarBridge.md>) · [当前任务](<../../TODO.md>)
+[返回技术入口](<index.md>) · [日常使用](<../usage.md>) · [需求规格](<../specs/spec-2026-11-12-starbridge-requirements.md>) · [当前任务](<../../TODO.md>)
 
 StarBridge 以通用宏执行与 STAR-CCM+ 2612 统一会话网关为核心路径（决策背景见 [ADR 0003](../adr/0003-2612-unified-python-gateway.md)）：本机 2612 会话上的纯代码请求与多数内置配方默认复用会话专属 `python_gateway`（同时支持 `java_gateway`）；完整 Java 宏、指定工作目录及旧版本（2602/2510）使用临时批处理客户端 `java_batch`。旧结构化目录、运行时发现与独立 File Bridge 层已从主干移除并归档至标签 `archive/structured-catalog`。本文说明当前组件如何协作；实际运行范围见[网关验收](<../evidence/gateway-2612.md>)和[历史任务依据](<../evidence/generic-execution.md>)。
 
@@ -98,14 +98,25 @@ Linux 进程身份、会话锁和 Simulation key 帮助确定当前目标，但�
 | [environment.py](<../../src/starbridge/core/environment.py>)、[session_store.py](<../../src/starbridge/core/session_store.py>) | 安装探测（含 `gateway_available` 与 `javadoc_root`）及会话存储。 |
 | [插件启动器](<../../integrations/plugin/launch.py>)、[DSH 适配器](<../../integrations/deepseek-harness/>)、[Codex 声明](<../../.codex-plugin/>)、[Claude 声明](<../../.claude-plugin/>)、[Antigravity 声明](<../../.antigravity-plugin/>)、[Antigravity MCP 配置](<../../mcp_config.json>) | 多端插件分发（Codex / Claude Code / DSH / Antigravity）、共享 Python 环境和宿主配置；提供 [STAR-CCM+ 2612 领域工作流 Skill](<../../skills/starbridge-starccm/SKILL.md>)。 |
 | [Python 发行配置](<../../pyproject.toml>)、[依赖锁](<../../uv.lock>)、[资源清单](<../../MANIFEST.in>)、[Registry 元数据](<../../server.json>)、[DSH 包配置](<../../package.json>) | 发行入口、依赖和打包资源，见[分发维护](<distribution.md>)。 |
+| [版本同步脚本](<../../scripts/release_version.py>)、[DSH 本地安装](<../../scripts/dsh_local_install.py>)、[Antigravity 本地安装](<../../scripts/antigravity_local_install.py>)、[主分支提交钩子](<../../.githooks/pre-commit>) | 6 处版本统一核对/同步、本地快照与纯净目录试装、默认拦截直接提交到 `main`/`master`。 |
 | 根兼容入口：[starbridge.py](<../../starbridge.py>)、[MCP 转发](<../../interfaces/mcp_server.py>)、[会话 Runner 转发](<../../bridge/runner/session_bridge.py>) | 保留旧命令路径，实际实现位于 Python 包内。 |
 
 ## 接口与文档边界
 
-- [MCP 与 JSON CLI](<mcp.md>)维护 22 个业务方法、参数、结果与按需入口；能力汇总位于 `get_contract` 与 `starbridge://contract` 的 `capabilities` 字段。
+- [MCP 与 JSON CLI](<../reference.md>)维护 22 个业务方法、参数、结果与按需入口；能力汇总位于 `get_contract` 与 `starbridge://contract` 的 `capabilities` 字段。
 - 旧结构化目录、运行时发现、Inspector 快照与独立 File Bridge 代码和静态 JSON 已在 Phase 0 从主干移除；对应原说明文档已归档至 `docs/archive/`（见[技术文档索引](<index.md#已归档旧文档与历史复查>)），完整历史源码可从标签 `archive/structured-catalog` 查阅。
 - [历史任务依据](<../evidence/generic-execution.md>)只记录已做的范围，不随文档同步改写成新验证；当前未完成工作只在[TODO](<../../TODO.md>)维护，目标与方案不冒充当前架构。
 
 ## 开发依赖与限制
 
-Python 要求和 MCP 依赖由[发行配置](<../../pyproject.toml>)声明，插件依赖由[锁文件](<../../uv.lock>)固定。STAR 安装、许可证、安装内 JDK 及文档由执行环境提供，不随发行包交付。MCP 进程不会热重载源码；升级后需重启 MCP 连接，但无需因此重新加载已有算例。安装与客户端接入见[分发说明](<../distribution.md>)。
+Python 要求和 MCP 依赖由[发行配置](<../../pyproject.toml>)声明，插件依赖由[锁文件](<../../uv.lock>)固定。STAR 安装、许可证、安装内 JDK 及文档由执行环境提供，不随发行包交付。MCP 进程不会热重载源码；升级后需重启 MCP 连接，但无需因此重新加载已有算例。安装与客户端接入见[分发说明](<../distribution.md>)，完整发版与渠道流程见[发版与渠道流程](<../releasing.md>)。
+
+已验证的常用本地检查命令（在仓库根目录执行）：
+
+```bash
+uv run --extra mcp python -m unittest discover -s tests      # 全量离线单元测试
+python3 scripts/release_version.py                           # 核对 6 处版本声明一致
+python3 scripts/antigravity_local_install.py --stage-only    # Antigravity 纯净包暂存与严格校验
+python3 scripts/dsh_local_install.py --pack-only             # DSH 快照打包干跑
+python3 ~/.gemini/config/skills/project-docs/scripts/audit_docs.py . --strict  # 文档结构与链接审计
+```

@@ -74,10 +74,12 @@ python3 scripts/antigravity_local_install.py
 | --- | --- |
 | [分发与 Harness 接入](docs/distribution.md) | Codex / Claude Code / DSH / Antigravity 插件安装、独立 CLI/MCP 接入与超时配置 |
 | [使用说明](docs/usage.md) | 日常操作流程、执行引擎选型、`helpers`、配方与故障恢复 |
+| [MCP 与 CLI 契约参考](docs/reference.md) | 3 个按需入口、22 个业务方法、32 KiB 分页预算、材料读取与同源 JSON CLI |
 | [STAR-CCM+ 领域工作流 Skill](skills/starbridge-starccm/SKILL.md) | 2612 统一网关规则、高频坑位与 GUI 释放约定 |
-| [技术文档](docs/tech/index.md) | 系统架构、22 个 MCP/CLI 方法契约、2612 网关生命周期与打包维护 |
+| [技术文档](docs/tech/index.md) | 系统架构、2612 网关生命周期、通用执行、打包维护与本地开发检查 |
 | [变更记录](CHANGELOG.zh-CN.md) | 面向用户的版本变更与破坏性迁移说明 |
 | [当前工作与路线图](TODO.md) | 当前里程碑进度；未来候选见[路线图](docs/roadmap.md) |
+| [文档总览](docs/index.md) | 全部活动文档、需求规格、发版流程、架构决策与历史归档总入口 |
 
 ## 参与贡献
 

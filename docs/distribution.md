@@ -1,10 +1,10 @@
 # 分发与 Harness 接入
 
-[返回项目入口](../README.zh-CN.md) · [工具契约](tech/mcp.md) · [维护者分发说明](tech/distribution.md)
+[返回项目入口](../README.zh-CN.md) · [文档入口](index.md) · [工具契约](reference.md) · [维护者分发说明](tech/distribution.md) · [发版与渠道流程](releasing.md)
 
-本页说明如何在 Codex、Claude Code、DeepSeek Harness（DSH）、Antigravity 或独立环境中安装、连接和验证 StarBridge。首次连接后按[使用说明](<usage.md>)开展算例工作；打包资源、发布流程与启动器内部机制见[维护者分发说明](tech/distribution.md)。
+本页说明如何在 Codex、Claude Code、DeepSeek Harness（DSH）、Antigravity 或独立环境中安装、连接和验证 StarBridge。首次连接后按[使用说明](<usage.md>)开展算例工作；打包资源与启动器内部机制见[维护者分发说明](tech/distribution.md)，发版流程与各渠道发布状态见[发版与渠道流程](releasing.md)。
 
-Python 发行包名为 `starbridge-cfd`（当前本地版本 `0.2.0`，尚未发布到 PyPI）；各客户端的历史安装验证与限制集中在[分发验证记录](evidence/distribution.md)。
+Python 发行包名为 `starbridge-cfd`（各渠道当前发布状态见[发版与渠道流程](releasing.md#2-分发渠道与发布状态)）；各客户端的历史安装验证与限制集中在[分发验证记录](evidence/distribution.md)。
 
 <a id="三端插件安装"></a>
 <a id="三端插件安装推荐"></a>
@@ -87,11 +87,11 @@ python3 scripts/antigravity_local_install.py --stage-only
 uv build --out-dir dist
 uv venv /absolute/path/to/starbridge-env
 uv pip install --python /absolute/path/to/starbridge-env/bin/python \
-  '/absolute/path/to/starbridge_cfd-0.2.0-py3-none-any.whl[mcp]'
+  '/absolute/path/to/starbridge_cfd-X.Y.Z-py3-none-any.whl[mcp]'
 /absolute/path/to/starbridge-env/bin/starbridge contract
 ```
 
-**仅在该版本正式发布到 PyPI 后**，才可使用 `uvx --from 'starbridge-cfd[mcp]==0.2.0' starbridge-mcp`。安装后提供以下稳定命令入口：
+**仅在目标版本正式发布到 PyPI 后**，才可使用 `uvx --from 'starbridge-cfd[mcp]==X.Y.Z' starbridge-mcp`（将 `X.Y.Z` 替换为目标版本）。安装后提供以下稳定命令入口：
 
 | 命令 | 用途 |
 |---|---|
@@ -141,5 +141,6 @@ npx skills@1.7.4 remove starbridge-starccm
 
 - [使用说明](usage.md)：算例接入、引擎选型、`helpers`、配方与恢复流程。
 - [会话使用说明](tech/bridge-session.md)：连接算例、2612 网关生命周期、保存、断开与数据保留。
-- [维护者分发说明](tech/distribution.md)：打包资源、插件启动器、版本脚本与发布准备。
+- [维护者分发说明](tech/distribution.md)：打包资源、插件启动器与宿主 manifest 维护。
+- [发版与渠道流程](releasing.md)：版本同步脚本、渠道发布状态、发版清单与发布准备。
 - [分发验证记录](evidence/distribution.md)：历史安装批次、版本与未覆盖范围。

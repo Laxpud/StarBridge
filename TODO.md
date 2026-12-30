@@ -6,9 +6,9 @@
 
 完成条件：通用操作不受专用工具清单限制；GUI 与后台连续工作、资料与代码复用及结果依据能支撑已有算例批量工作、问题排查和从零推进任务。不能以若干案例、编译通过或单次 execute 耗时代替整体达成。
 
-依据：[需求文档](<StarBridge.md>) · [基本哲学](<PHILOSOPHY.md>) · [ADR 0003（2612 统一网关架构）](<docs/adr/0003-2612-unified-python-gateway.md>) · [已完成重构计划（归档）](<docs/archive/plan-2026-12-29-2612-unified-gateway-refactor.md>)。
+依据：[需求规格](<docs/specs/spec-2026-11-12-starbridge-requirements.md>) · [基本哲学](<PHILOSOPHY.md>) · [ADR 0003（2612 统一网关架构）](<docs/adr/0003-2612-unified-python-gateway.md>) · [已完成重构计划（归档）](<docs/archive/plan-2026-12-29-2612-unified-gateway-refactor.md>)。
 
-状态：2612 统一网关与架构瘦身 Phase 0–2 已全部完成并实机验收（公开接口 3 入口 / 22 业务方法，本机 2612 默认 `python_gateway`、7 个 Python 内置配方、内置 `cfd` 辅助模块、`release_gateway` 及 `starbridge-starccm` 领域 Skill 均已就绪；旧结构化层留档于 `main` `7eaea1a` 标签 `archive/structured-catalog`）。详细实测数据见[2612 网关验收](<docs/evidence/gateway-2612.md>)。当前剩余项聚焦复杂工程任务覆盖、恢复边界与发版准备；本轮仅更新 `dev` 仓库，不代表外部发版。
+状态：2612 统一网关与架构瘦身 Phase 0–2 已全部完成并实机验收（公开接口 3 入口 / 22 业务方法，本机 2612 默认 `python_gateway`、7 个 Python 内置配方、内置 `cfd` 辅助模块、`release_gateway` 及 `starbridge-starccm` 领域 Skill 均已就绪；旧结构化层留档于标签 `archive/structured-catalog`，提交 `7eaea1a`）。详细实测数据见[2612 网关验收](<docs/evidence/gateway-2612.md>)，渠道与发布状态见[发版与渠道流程](<docs/releasing.md>)。当前剩余项聚焦复杂工程任务覆盖与恢复边界。
 
 ### 通用入口与直接执行
 

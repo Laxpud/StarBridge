@@ -4,7 +4,7 @@
 
 - 计划日期：2026-12-29
 - 工作分支：`dev`（删除旧模块前已在 `main` 基线 `7eaea1a` 创建本地留档标签 `archive/structured-catalog`）
-- 依据文档：[需求文档](<../../StarBridge.md>) · [基本哲学](<../../PHILOSOPHY.md>) · [2612 网关验收](<../evidence/gateway-2612.md>) · [当前任务](<../../TODO.md>)
+- 依据文档：[需求文档](<../specs/spec-2026-11-12-starbridge-requirements.md>) · [基本哲学](<../../PHILOSOPHY.md>) · [2612 网关验收](<../evidence/gateway-2612.md>) · [当前任务](<../../TODO.md>)
 
 ## 一、背景与已确认决策
 
@@ -144,7 +144,7 @@ GUI 协同场景与后台独立场景**统一**通过受管 `ccmpython3` 启动�
 
 ## 四、非目标与约束
 
-- **不改变项目核心定位**：继续遵循 [StarBridge.md](<../../StarBridge.md>) 与 [PHILOSOPHY.md](<../../PHILOSOPHY.md>)，坚持“通用官方 API 能力优先、AI 负责判断、Bridge 负责连接/资料/执行与可靠凭据”。
+- **不改变项目核心定位**：继续遵循 [StarBridge.md](<../specs/spec-2026-11-12-starbridge-requirements.md>) 与 [PHILOSOPHY.md](<../../PHILOSOPHY.md>)，坚持“通用官方 API 能力优先、AI 负责判断、Bridge 负责连接/资料/执行与可靠凭据”。
 - **不把 GUI Python Console 当作自动化写入通道**：所有写入操作继续通过带 `request_id` 幂等、半帧防护、禁重发与 `uncertain` 写锁的受控执行通道完成。
 - **不提前扩大承诺范围**：未立项的 Windows 改造、语义向量检索或第三方云服务集成不作为本计划完成条件。
 - **严守算例与运行安全边界**：不默认复制多 GB 算例，不擅自覆盖用户原始 `.sim` 文件，不静默删除求解数据或关闭用户自有 GUI 进程，遇到未知写入必须经显式核对（`reconcile_execution`）后才能恢复写入。
