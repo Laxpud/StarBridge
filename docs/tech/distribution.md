@@ -36,7 +36,7 @@ Python 要求 3.11+，普通 CLI 使用标准库；MCP extra 声明 SDK `2.3.0` 
 
 ```bash
 python3 scripts/release_version.py                 # 检查现有声明一致
-python3 scripts/release_version.py --set 0.1.3    # 只准备本地版本修改
+python3 scripts/release_version.py --set 0.2.1    # 只准备本地版本修改
 ```
 
 [版本脚本](../../scripts/release_version.py)核对并修改 Python 包版本、DSH 包、Codex / Claude Code / Antigravity 插件 manifest 及 Registry 版本与依赖 pin，不执行 Git 操作。它不改写历史记录，也不自动调整本文和用户安装说明中带版本号的示例；发布前须人工检查这些说明、更新仍指当前版本的示例，并确认 `uv.lock` 与打包结果。确认差异后，提交及推送仍需维护者明确操作。
@@ -55,6 +55,6 @@ python3 scripts/release_version.py --set 0.1.3    # 只准备本地版本修改
 
 ## 发布准备
 
-[`server.json`](../../server.json) 使用 `io.github.Laxpud/starbridge` 和 PyPI 包 `starbridge-cfd`；README 的 `mcp-name` 与其一致。Registry 元数据通过官方 `2025-12-11` JSON Schema 校验。`runtimeArguments --with starbridge-cfd[mcp]==0.1.2` 安装 MCP extra，发行包同名入口启动服务；此前 `0.1.0` 本地 wheel 的 `uvx` 启动验证通过（用 `--find-links` 指向本地发行目录），该历史结果不代表 `0.1.2` 已重新构建或验收，发布后对应形式为 `uvx --with 'starbridge-cfd[mcp]==0.1.2' starbridge-cfd@0.1.2`。不同 Registry 消费者的实际解析仍需分别确认，Schema 通过不代表官方登记成功。[Registry PyPI 元数据规则](https://modelcontextprotocol.io/registry/package-types)要求已发布包的 README 中包含一致的身份标记。
+[`server.json`](../../server.json) 使用 `io.github.Laxpud/starbridge` 和 PyPI 包 `starbridge-cfd`；README 的 `mcp-name` 与其一致。Registry 元数据通过官方 `2025-12-11` JSON Schema 校验。`runtimeArguments --with starbridge-cfd[mcp]==0.2.0` 安装 MCP extra，发行包同名入口启动服务；此前 `0.1.0` 本地 wheel 的 `uvx` 启动验证通过（用 `--find-links` 指向本地发行目录），该历史结果不代表 `0.2.0` 已重新构建或验收，发布后对应形式为 `uvx --with 'starbridge-cfd[mcp]==0.2.0' starbridge-cfd@0.2.0`。不同 Registry 消费者的实际解析仍需分别确认，Schema 通过不代表官方登记成功。[Registry PyPI 元数据规则](https://modelcontextprotocol.io/registry/package-types)要求已发布包的 README 中包含一致的身份标记。
 
 发布物包括 wheel、源码包、同提交的 Skills、Registry 元数据和[安装兼容说明](../distribution.md)。三端历史安装证据及限制见[分发验证记录](../evidence/distribution.md)。外部发布仍须另获授权，并复核名称／身份可用性、生成固定发布 tag、记录最终校验和，再上传 PyPI、发布 Git Release 和登记 Registry。安装验收不代表“全部 Harness、模型与算例工作流均已覆盖”；PyPI 和 Registry 尚未发布；Git Release 状态以仓库为准，插件安装来源与市场同步状态见[插件安装](../distribution.md#三端插件安装推荐)。

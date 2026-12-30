@@ -1,7 +1,7 @@
 {
   "name": "starbridge",
   "displayName": "StarBridge",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Bridge AI agents directly to local STAR-CCM+ sessions with a 2612 unified Python gateway, zero-touch GUI collaboration, offline version-locked API docs, and crash-safe execution receipts.",
   "author": {
     "name": "Laxpud",

@@ -2,7 +2,7 @@
 
 [项目入口](../../README.zh-CN.md) · [当前任务](../../TODO.md) · [需求文档](<../../StarBridge.md>)
 
-核对基线：`v0.1.2`（`dev` 分支）。StarBridge 以 STAR-CCM+ 2612 统一会话网关（默认 `python_gateway`，支持 `java_gateway`）、Java 批处理兼容路径、离线精准版本资料检索与工作记忆为核心架构。设计取舍见[基本哲学](<../../PHILOSOPHY.md>)与 [ADR 0003](../adr/0003-2612-unified-python-gateway.md)，当前任务见[TODO](<../../TODO.md>)。版本及工作流的实际验证范围以各证据页为准。
+核对基线：`v0.2.0`。StarBridge 以 STAR-CCM+ 2612 统一会话网关（默认 `python_gateway`，支持 `java_gateway`）、Java 批处理兼容路径、离线精准版本资料检索与工作记忆为核心架构。设计取舍见[基本哲学](<../../PHILOSOPHY.md>)与 [ADR 0003](../adr/0003-2612-unified-python-gateway.md)，当前任务见[TODO](<../../TODO.md>)。版本及工作流的实际验证范围以各证据页为准。
 
 先读[当前架构](architecture.md)，了解系统上下文、进程、组件和源码分工，再按下列主题查阅。实现状态与历史实测证据的区别见[接口与文档边界](architecture.md#接口与文档边界)。
 

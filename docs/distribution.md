@@ -4,7 +4,7 @@
 
 本页说明如何在 Codex、Claude Code、DeepSeek Harness（DSH）、Antigravity 或独立环境中安装、连接和验证 StarBridge。首次连接后按[使用说明](<usage.md>)开展算例工作；打包资源、发布流程与启动器内部机制见[维护者分发说明](tech/distribution.md)。
 
-Python 发行包名为 `starbridge-cfd`（当前本地版本 `0.1.2`，尚未发布到 PyPI）；各客户端的历史安装验证与限制集中在[分发验证记录](evidence/distribution.md)。
+Python 发行包名为 `starbridge-cfd`（当前本地版本 `0.2.0`，尚未发布到 PyPI）；各客户端的历史安装验证与限制集中在[分发验证记录](evidence/distribution.md)。
 
 <a id="三端插件安装"></a>
 <a id="三端插件安装推荐"></a>
@@ -90,11 +90,11 @@ agy plugin validate .
 uv build --out-dir dist
 uv venv /absolute/path/to/starbridge-env
 uv pip install --python /absolute/path/to/starbridge-env/bin/python \
-  '/absolute/path/to/starbridge_cfd-0.1.2-py3-none-any.whl[mcp]'
+  '/absolute/path/to/starbridge_cfd-0.2.0-py3-none-any.whl[mcp]'
 /absolute/path/to/starbridge-env/bin/starbridge contract
 ```
 
-**仅在该版本正式发布到 PyPI 后**，才可使用 `uvx --from 'starbridge-cfd[mcp]==0.1.2' starbridge-mcp`。安装后提供以下稳定命令入口：
+**仅在该版本正式发布到 PyPI 后**，才可使用 `uvx --from 'starbridge-cfd[mcp]==0.2.0' starbridge-mcp`。安装后提供以下稳定命令入口：
 
 | 命令 | 用途 |
 |---|---|

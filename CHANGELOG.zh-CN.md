@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### 破坏性变更
 
 - 移除旧静态属性目录、运行时 Bean 发现、Inspector 快照与独立 File Bridge 层，一并移除 10 个 `structured` MCP/CLI 方法（`get_capabilities`、`find_objects`、`browse_tree`、`search_settings`、`relocate_object`、`describe_object`、`read_properties`、`modify_property`、`execute_operation`、`inspect_session`）、`starbridge://catalog/{release}` 资源、`execute_macro` 的 `object_parameters` 绑定以及 `starbridge-file` / `starbridge-catalog` CLI 入口。完整旧实现留档于标签 `archive/structured-catalog`。

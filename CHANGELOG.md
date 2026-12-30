@@ -6,6 +6,8 @@ Public user-facing release notes in reverse chronological order.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Breaking Changes
 
 - Remove the legacy structured catalog, runtime Bean discovery, Inspector snapshot, and standalone file-bridge layers, along with the 10 `structured` MCP/CLI methods (`get_capabilities`, `find_objects`, `browse_tree`, `search_settings`, `relocate_object`, `describe_object`, `read_properties`, `modify_property`, `execute_operation`, `inspect_session`), the `starbridge://catalog/{release}` resource, `object_parameters` binding in `execute_macro`, and the `starbridge-file` / `starbridge-catalog` CLI scripts. Historical implementations remain archived under tag `archive/structured-catalog`.

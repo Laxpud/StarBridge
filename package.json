@@ -1,6 +1,6 @@
 {
   "name": "@laxpud/dsh-starbridge",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Operate STAR-CCM+ through local MCP with a 2612 unified gateway workflow skill.",
   "type": "module",
   "main": "integrations/deepseek-harness/index.js",
