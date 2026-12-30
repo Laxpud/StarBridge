@@ -16,6 +16,7 @@
 ## 本地安装与市场同步
 
 - [DSH 本地安装脚本](<scripts/dsh_local_install.py>)：将本地源码打包并安装到指定 DSH profile。
+- [Antigravity 本地安装脚本](<scripts/antigravity_local_install.py>)：暂存纯净插件目录、执行严格校验并安装到本机 Antigravity。
 - [市场同步脚本](<scripts/sync_vibekits_release.py>)：根据 GitHub Release 更新 Vibekits 元数据并创建待审查 PR。
 
 ## 分支与发版红线

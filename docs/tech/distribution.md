@@ -28,7 +28,7 @@ Python 要求 3.11+，普通 CLI 使用标准库；MCP extra 声明 SDK `2.3.0` 
 
 ## DSH 本地安装与发布自动化
 
-[本地安装脚本](../../scripts/dsh_local_install.py)将当前工作区打包为独立快照并安装到指定 DSH profile；使用和快照保留规则见[用户安装说明](../distribution.md#deepseek-harness)。它不更新市场，也不提交、推送或创建发布。
+[本地安装脚本](../../scripts/dsh_local_install.py)将当前工作区打包为独立快照并安装到指定 DSH profile；使用和快照保留规则见[用户安装说明](../distribution.md#deepseek-harness)。[Antigravity 本地安装脚本](../../scripts/antigravity_local_install.py)将最小运行时文件集暂存到干净目录、运行 `agy plugin validate --strict` 并调用 `agy plugin install`（避免 `agy plugin install .` 复制 `.git/` 或本地 `outputs/`），详见[Antigravity 安装说明](../distribution.md#antigravity)。两者均不更新市场，也不提交、推送或创建发布。
 
 ### 准备版本
 

@@ -60,7 +60,7 @@ python3 scripts/dsh_local_install.py --profile <your-profile>
 **Antigravity (local checkout)**
 
 ```bash
-agy plugin install /absolute/path/to/StarBridge
+python3 scripts/antigravity_local_install.py
 ```
 
 For standalone wheel, `starbridge-mcp`, or JSON CLI setup without a plugin, see [Installation & Harness Setup](docs/distribution.md).

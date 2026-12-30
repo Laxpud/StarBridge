@@ -58,7 +58,7 @@ python3 scripts/dsh_local_install.py --profile <your-profile>
 **Antigravity（本地检出目录原生安装）**
 
 ```bash
-agy plugin install /absolute/path/to/StarBridge
+python3 scripts/antigravity_local_install.py
 ```
 
 需要独立构建 wheel、手动接入 `starbridge-mcp` 或直接使用 JSON CLI 时，见[分发与 Harness 接入](docs/distribution.md)。

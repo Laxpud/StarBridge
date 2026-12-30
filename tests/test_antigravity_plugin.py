@@ -146,6 +146,29 @@ class AntigravityPluginTests(unittest.TestCase):
             ]
             self.assertEqual(bad, [], f"Unexpected strict agy findings: {bad}")
 
+    def test_antigravity_local_install_stage_only(self):
+        with tempfile.TemporaryDirectory(prefix="starbridge-agy-stage-") as tmp:
+            out_dir = Path(tmp) / "starbridge"
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "antigravity_local_install.py"),
+                    "--stage-only",
+                    "--output-dir",
+                    str(out_dir),
+                ],
+                cwd=ROOT, capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertTrue((out_dir / ".antigravity-plugin" / "plugin.json").is_file())
+            self.assertTrue((out_dir / "mcp_config.json").is_file())
+            self.assertTrue((out_dir / "skills" / "starbridge-starccm" / "SKILL.md").is_file())
+            self.assertTrue((out_dir / "src" / "starbridge" / "helpers" / "cfd.py").is_file())
+            self.assertTrue((out_dir / "integrations" / "plugin" / "launch.py").is_file())
+            self.assertFalse((out_dir / "AGENTS.md").exists())
+            self.assertFalse((out_dir / "outputs").exists())
+            self.assertFalse((out_dir / ".git").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -50,21 +50,18 @@ python3 scripts/dsh_local_install.py --pack-only
 
 ### Antigravity
 
-从本地 StarBridge 检出目录原生安装（不经过 `my-awesome-vibekits` 市场）：
+推荐使用仓库自带的本地安装脚本（将插件运行所需的最小文件集暂存为干净目录、执行 `agy plugin validate --strict` 校验后再调用 `agy plugin install`，避免开发工作区中的 `.git/`、`outputs/` 或根目录 `AGENTS.md` 被整目录复制）：
 
 ```bash
-agy plugin install /absolute/path/to/StarBridge
-# 或在 StarBridge 仓库根目录执行：
-agy plugin install .
+# 在 StarBridge 仓库根目录执行：
+python3 scripts/antigravity_local_install.py
+# 若本机已安装旧版 starbridge，可加 --replace 先卸载再重装：
+python3 scripts/antigravity_local_install.py --replace
+# 仅暂存并严格校验，不安装：
+python3 scripts/antigravity_local_install.py --stage-only
 ```
 
-安装前可在仓库根目录执行结构校验：
-
-```bash
-agy plugin validate .
-```
-
-校验应以 `0 errors` 通过，并识别 `components.skills == 1`（`starbridge-starccm`）与 `components.mcpServers == 1`（仓库根目录 `mcp_config.json` 中配置的 `starbridge`）。若在源码检出目录直接附带 `--strict`，因仓库根目录 `AGENTS.md` 属于项目贡献者指南（有意不移入插件规则目录，避免向用户的 CFD 会话注入仓库分支与发版红线），会产生 1 条预期提示；在不含根目录 `AGENTS.md` 的打包目录中运行 `--strict` 为 `0 errors`、`0 warnings`。
+若检出目录本身纯净（不含 `outputs/`、断链或大型本地算例），也可直接执行 `agy plugin validate .` 与 `agy plugin install /absolute/path/to/StarBridge`（仓库根直接加 `--strict` 时，因根目录贡献者指南 `AGENTS.md` 有意不移入插件规则目录，会产生 1 条预期提示；通过上述脚本暂存的纯净包 `--strict` 为 `0 errors`、`0 warnings`）。
 
 安装后可通过 `agy plugin list --json` 核对已安装插件，再按下方步骤确认 MCP 工具与 Skill 已加载。首次准备依赖受启动超时限制时，同样可在插件目录先执行 `python3 integrations/plugin/launch.py --prepare`。
 
