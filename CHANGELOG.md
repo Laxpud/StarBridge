@@ -13,6 +13,7 @@ Public user-facing release notes in reverse chronological order.
 
 ### Added
 
+- Add native Antigravity plugin adapter (`.antigravity-plugin/plugin.json` and repo-root `mcp_config.json` launching shared `integrations/plugin/launch.py` via `${PLUGIN_ROOT}`), wire it into `scripts/release_version.py` and `MANIFEST.in`, and document local `agy plugin install` / `validate` setup (Vibekits marketplace sync remains Codex / Claude Code / DSH).
 - Add `helpers` parameter on `python_gateway` `execute_macro` calls (supporting built-in `"cfd"` helper pack `src/starbridge/helpers/cfd.py` and explicit local `.py` files, pre-dispatch syntax checked, SHA-256 bound into `request_id` fingerprints, and isolated per request without mutating `sys.modules`), exposed via `get_contract` (`capabilities.generic_execution.builtin_helpers`).
 - Add domain workflow skill `skills/starbridge-starccm/` (`SKILL.md` + `agents/openai.yaml`) covering STAR-CCM+ 2612 unified gateway selection, `helpers=["cfd"]`, GUI `release_gateway`, expression unit syntax, `getFunction` trap avoidance, autosave/non-overwrite guards, and working-memory hygiene, packed across all three client manifests.
 - Add `release_gateway(session_id)` method (bringing the converged surface to 22 business methods across 5 capability groups) and optional `release_gateway=true` flag on `execute_macro` / `execute_recipe` for immediate gateway retirement without closing the session or GUI.

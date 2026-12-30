@@ -2,15 +2,16 @@
 
 [返回项目入口](../README.zh-CN.md) · [工具契约](tech/mcp.md) · [维护者分发说明](tech/distribution.md)
 
-本页说明如何在 Codex、Claude Code、DeepSeek Harness（DSH）或独立环境中安装、连接和验证 StarBridge。首次连接后按[使用说明](<usage.md>)开展算例工作；打包资源、发布流程与启动器内部机制见[维护者分发说明](tech/distribution.md)。
+本页说明如何在 Codex、Claude Code、DeepSeek Harness（DSH）、Antigravity 或独立环境中安装、连接和验证 StarBridge。首次连接后按[使用说明](<usage.md>)开展算例工作；打包资源、发布流程与启动器内部机制见[维护者分发说明](tech/distribution.md)。
 
 Python 发行包名为 `starbridge-cfd`（当前本地版本 `0.1.2`，尚未发布到 PyPI）；各客户端的历史安装验证与限制集中在[分发验证记录](evidence/distribution.md)。
 
 <a id="三端插件安装"></a>
+<a id="三端插件安装推荐"></a>
 
-## 三端插件安装（推荐）
+## 插件安装（推荐）
 
-三端插件共用仓库中的 `skills/starbridge-starccm/`、`src/starbridge/` 和 `uv.lock`，初次启动由共享启动器通过 `uv sync --frozen` 在 `~/.starbridge/runtimes/plugin-<锁文件摘要>/` 准备依赖，后续启动直接复用，不要求手工安装 Python 包或单独复制 Skill。
+Codex、Claude Code、DeepSeek Harness（DSH）与 Antigravity 插件共用仓库中的 `skills/starbridge-starccm/`、`src/starbridge/`、`uv.lock` 和 `integrations/plugin/launch.py`，初次启动由共享启动器通过 `uv sync --frozen` 在 `~/.starbridge/runtimes/plugin-<锁文件摘要>/` 准备依赖，后续启动直接复用，不要求手工安装 Python 包或单独复制 Skill。其中 Codex、Claude Code 与 DSH 通过 `Laxpud/my-awesome-vibekits` 市场分发，Antigravity 当前直接从本地检出目录原生安装。
 
 执行机器需要：Linux、`python3`（3.11+）、PATH 中的 `uv`，以及带许可证的本机 STAR-CCM+ 安装（**2612** 具备完整默认 `python_gateway`、`helpers` 与 Python 配方能力；2602 / 2510 支持 `java_batch` 与离线文档/记忆）。插件启动本身不打开算例。
 
@@ -46,6 +47,26 @@ python3 scripts/dsh_local_install.py --pack-only
 脚本需要 Python 3、npm 和 DSH，会将当前工作区打包为独立 `.tgz` 快照（默认保存于 `${XDG_DATA_HOME:-~/.local/share}/starbridge/dsh-packages/`）并执行 `dsh plugin --profile ... add`。请保留已安装的快照文件，修改源码后重新运行脚本并在目标 profile 重载即可生效。也可在 DSH 的 **Discover**（开启 **Custom plugin indexes**）中添加 [Vibekits DSH 索引](https://raw.githubusercontent.com/Laxpud/my-awesome-vibekits/main/dsh/index.json)安装已发布版本；移除使用 `dsh plugin --profile <profile> remove @laxpud/dsh-starbridge`。
 
 如需自定义超时或 STAR 许可证环境变量，在目标 profile 的用户 patch 中覆盖 `starbridge` 行的 `config`（`python`、`env`、`toolCallTimeoutMs`），不把凭据写进插件文件。
+
+### Antigravity
+
+从本地 StarBridge 检出目录原生安装（不经过 `my-awesome-vibekits` 市场）：
+
+```bash
+agy plugin install /absolute/path/to/StarBridge
+# 或在 StarBridge 仓库根目录执行：
+agy plugin install .
+```
+
+安装前可在仓库根目录执行结构校验：
+
+```bash
+agy plugin validate .
+```
+
+校验应以 `0 errors` 通过，并识别 `components.skills == 1`（`starbridge-starccm`）与 `components.mcpServers == 1`（仓库根目录 `mcp_config.json` 中配置的 `starbridge`）。若在源码检出目录直接附带 `--strict`，因仓库根目录 `AGENTS.md` 属于项目贡献者指南（有意不移入插件规则目录，避免向用户的 CFD 会话注入仓库分支与发版红线），会产生 1 条预期提示；在不含根目录 `AGENTS.md` 的打包目录中运行 `--strict` 为 `0 errors`、`0 warnings`。
+
+安装后可通过 `agy plugin list --json` 核对已安装插件，再按下方步骤确认 MCP 工具与 Skill 已加载。首次准备依赖受启动超时限制时，同样可在插件目录先执行 `python3 integrations/plugin/launch.py --prepare`。
 
 ### 确认安装可用
 

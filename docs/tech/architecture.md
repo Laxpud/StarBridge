@@ -96,7 +96,7 @@ Linux 进程身份、会话锁和 Simulation key 帮助确定当前目标，但�
 | [StarBridgeLifecycle.java](<../../src/starbridge/bridge/java/StarBridgeLifecycle.java>)、[StarBridgeLaunch.java](<../../src/starbridge/bridge/java/StarBridgeLaunch.java>)、[StarBridgeProgram.java](<../../src/starbridge/bridge/java/StarBridgeProgram.java>) | 生命周期模板、薄启动与任务包装器，分别处理身份／保存、运行加载与逐步初始化／执行凭据。 |
 | [GuiPresentation.java](<../../src/starbridge/bridge/java/GuiPresentation.java>) | 官方标准节点模型的路径、属性栏与首层菜单标签；不打开视图或执行动作。 |
 | [environment.py](<../../src/starbridge/core/environment.py>)、[session_store.py](<../../src/starbridge/core/session_store.py>) | 安装探测（含 `gateway_available` 与 `javadoc_root`）及会话存储。 |
-| [插件启动器](<../../integrations/plugin/launch.py>)、[DSH 适配器](<../../integrations/deepseek-harness/>)、[Codex 声明](<../../.codex-plugin/>)、[Claude 声明](<../../.claude-plugin/>) | 三端分发、共享 Python 环境和宿主配置；提供 [STAR-CCM+ 2612 领域工作流 Skill](<../../skills/starbridge-starccm/SKILL.md>)。 |
+| [插件启动器](<../../integrations/plugin/launch.py>)、[DSH 适配器](<../../integrations/deepseek-harness/>)、[Codex 声明](<../../.codex-plugin/>)、[Claude 声明](<../../.claude-plugin/>)、[Antigravity 声明](<../../.antigravity-plugin/>)、[Antigravity MCP 配置](<../../mcp_config.json>) | 多端插件分发（Codex / Claude Code / DSH / Antigravity）、共享 Python 环境和宿主配置；提供 [STAR-CCM+ 2612 领域工作流 Skill](<../../skills/starbridge-starccm/SKILL.md>)。 |
 | [Python 发行配置](<../../pyproject.toml>)、[依赖锁](<../../uv.lock>)、[资源清单](<../../MANIFEST.in>)、[Registry 元数据](<../../server.json>)、[DSH 包配置](<../../package.json>) | 发行入口、依赖和打包资源，见[分发维护](<distribution.md>)。 |
 | 根兼容入口：[starbridge.py](<../../starbridge.py>)、[MCP 转发](<../../interfaces/mcp_server.py>)、[会话 Runner 转发](<../../bridge/runner/session_bridge.py>) | 保留旧命令路径，实际实现位于 Python 包内。 |
 

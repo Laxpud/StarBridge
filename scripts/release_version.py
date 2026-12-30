@@ -13,7 +13,12 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 SEMVER = re.compile(r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\Z")
-JSON_FILES = ("package.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json")
+JSON_FILES = (
+    "package.json",
+    ".codex-plugin/plugin.json",
+    ".claude-plugin/plugin.json",
+    ".antigravity-plugin/plugin.json",
+)
 
 
 def main() -> int:

@@ -13,6 +13,7 @@
 
 ### 新增
 
+- 新增原生 Antigravity 插件适配（`.antigravity-plugin/plugin.json` 与仓库根目录 `mcp_config.json`，通过 `${PLUGIN_ROOT}` 复用共享启动器 `integrations/plugin/launch.py`），同步纳入 `scripts/release_version.py` 与 `MANIFEST.in`，并补充 `agy plugin install` / `validate` 本地安装文档（`my-awesome-vibekits` 市场同步仍面向 Codex / Claude Code / DSH 三端）。
 - 为 `python_gateway` 的 `execute_macro` 增加 `helpers` 可复用 Python 辅助模块参数（支持内置 `"cfd"` 辅助包 `src/starbridge/helpers/cfd.py` 与本地 `.py` 绝对路径，派发前语法编译、按 SHA-256 纳入 `request_id` 指纹、按请求隔离加载且不污染 `sys.modules`），并在 `get_contract`（`capabilities.generic_execution.builtin_helpers`）中暴露内置列表。
 - 新增 STAR-CCM+ 2612 领域工作流 Skill `skills/starbridge-starccm/`（`SKILL.md` 与 `agents/openai.yaml`），覆盖统一网关选型、`helpers=["cfd"]`、GUI 释放、单位表达式、场函数静默创建防坑、自动保存/防覆盖与工作记忆规范，并纳入三端分发清单。
 - 新增 `release_gateway(session_id)` 业务方法（收敛后的公开接口共 22 个业务方法、5 个能力组），并在 `execute_macro` 与 `execute_recipe` 增加可选 `release_gateway=true` 标志，支持执行完毕后立即释放常驻网关而不关闭会话或原 GUI。
