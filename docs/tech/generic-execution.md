@@ -2,7 +2,7 @@
 
 [返回架构](<architecture.md>) · [任务用法](<../usage.md>) · [接口入口](<mcp.md>) · [会话管理](<bridge-session.md>)
 
-本文维护当前源码的执行、资料与记忆约定。2612 的可选网关与原 Java 批处理共用会话和执行凭据。历史业务记录见[任务依据](<../evidence/generic-execution.md>)，不能将其视为本轮新运行结果；未完成工作见[TODO](<../../TODO.md>)。
+本文维护当前源码的执行、资料与记忆约定。本机 2612 统一会话网关（纯代码与多数内置配方默认 `python_gateway`，支持 `java_gateway`）与 `java_batch` 共用同一会话和执行凭据。实测记录见[2612 网关验收](<../evidence/gateway-2612.md>)与[历史任务依据](<../evidence/generic-execution.md>)；未完成工作见[TODO](<../../TODO.md>)。
 
 AI 可以依据自身知识、当前对象信息和已有代码直接编写、组合和执行任务宏，不必先查阅文档。优先复用适用代码；只有具体写法、版本、语义、副作用或必要前提存在疑问时才定向补查官方资料，不要求先执行失败，也不逐个核验有把握的 getter。通用入口不要求逐功能添加目录适配，也不创建算例副本；生命周期与宏以真实安装检测、所选安装 JDK 预编译（或 2612 随附 Python 编译）和运行时版本／对象身份匹配为依据，不代表该版本全部 API 已验证。
 
@@ -13,28 +13,18 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 例如，任务需要按名称查找场函数时，先以 `FieldFunctionManager getFunction` 查询；选中后读取 `star.common.FieldFunctionManager` 的 `getFunction`。正文明确该方法在未找到时可能创建派生场函数，不能凭方法名把它当成无副作用的读取。继续读取同一类的 `hasObject` 时，返回真实声明类 `star.base.neo.ClientServerObjectManager`，保留其“按显示名称查找、无匹配返回 null”的说明。这是沿官方继承链接取得的依据，不是新增一种场函数专用适配。
 
 - 查询词按空白分词且全部匹配类名和成员标签；不是全文检索、中文语义搜索或独立宏示例库检索。
-- `member` 可用简单名称保留重载，也可使用搜索返回的完整签名锚点；同一类的多个已知方法可改传 `members=["getDefinition", "getIsExpression", "getRawValue", "getSIValue", "getUnits"]`，最多32个，与 `member` 互斥。两者均省略才读取类说明和本类成员的一页，不默认展开全部父类。
-- 多成员读取共享类准备和公共字段，不循环返回多份类资料。联合顺序沿官方本类详情、继承列表及链接，而不是输入顺序；相同声明去重，`selected_by` 保留选择来源。检查 `selectors` 各项的 `found/read_status/returned/failed/selection_complete`：找到声明或继承引用不等于正文取得，也不把其他成员成功当作整组成功。整个联合页共用 `offset/limit` 和32 KiB预算。
-- `limit` 默认20、上限100，成功 `result` 另受32 KiB UTF-8 JSON预算，包含计数字段自身，不含封套或协议转义。搜索按完整条目分页；读取将同一 `offset` 的成员（或其错误）和类链接成行返回，两列表共用页边界，分别检查 `next_offset` 和 `links_next_offset` 后传入 `offset` 继续，不把最后一页当成单页覆盖整个选择。
-- 类注记可能包含上千个已知子类。超出4000字符的单条类注记返回明确摘录；最低一行连同固定资料仍超预算时，也会摘录必要正文、注记文字或示例。`content_truncations` 列出原长度、返回长度和完整来源；新 `full_text_ref` 是相对 `result` 的 JSON Pointer。签名、来源、继承组和错误不裁剪，最低资料仍无法表示时明确报预算错误，不伪称 API 不存在。截断示例不是完整可执行代码。
-- `read_status`、`coverage.errors` 及类级 `links_coverage/content_truncations` 区分索引缺失、局部失败、未返回全文、外部资料未读以及没有匹配。未找到不能推断 API 不存在，分页结束也不表示整套资料已经读取。
-- 来源包含实际安装版本、文件路径、内容摘要和成员锚点。进程内缓存有界数量的索引／正文及页内声明定位，文件身份或修改信息变化后重新读取；命名读取只解析相关继承链接。Javadoc索引扫描、整页 HTML 解析和缓存内存仍无全局预算，不把结果有界等同总成本有界。已有适用资料不必重复查询。
-
-2602／2510 的本机官方资料已实际用于查找、正文读取和继承追溯。后处理资料任务通过[原生MCP](<../../outputs/requirements-first/postprocessing-materials/native-mcp.json>)集中读取了 `Scene.printAndWait` 的8个重载和 `export3DSceneFileAndWait` 的6个重载，result共18,644字节；没有执行这些方法。这只证明所述资料路径可用，不证明 API 行为、独立宏库支持或整体需求完成。
-
-上一翼型任务所需的 `ScalarPhysicalQuantity` 五个getter，旧五份result合计15,902字节，新组合result为8,423字节，减少约47%。离线比较已保存响应确认五项正文、签名和共享来源未变，仅新增选择归属信息；这不是总任务耗时或模型token数的减幅。两版实际读取与[比较依据](<../../outputs/requirements-first/postprocessing-materials/response-size-comparison.json>)均保留，没有为落盘重新查询或计时。
+- `member` 可用简单名称保留重载，也可使用搜索返回的完整签名锚点；同一类的多个已知方法可改传 `members=[...]`（最多 32 个，与 `member` 互斥）共享类准备与公共字段；两者均省略时读取类说明和本类成员的一页，不默认展开全部父类。
+- 32 KiB 响应预算、`next_offset` / `links_next_offset` 联合续页、正文摘录（`content_truncations`）与 `read_status`/`coverage` 完整性规则统一维护在[API 资料的预算与续页](<mcp.md#api-资料的预算与续页>)。
+- 来源包含实际安装版本、文件路径、内容摘要和成员锚点。进程内缓存有界数量的索引／正文及页内声明定位，文件身份或修改信息变化后重新读取；命名读取只解析相关继承链接。Javadoc 索引扫描、整页 HTML 解析和缓存内存仍无全局预算，已有适用资料不必重复查询。
 
 ### 用户指南、宏示例与操作前提
 
-`search_guide(query="simulation history", installation=..., language="en")` 搜索实际安装用户指南的标题和摘要；`read_guide(topic=..., installation=...)` 再读取选中主题的正文、发布时代码及相关链接。也可用已有会话绑定安装，不启动STAR。语言是文档目录代号，不自动翻译或切换；返回HTML声明语言和指南包版本，包版本必须与所选安装Build一致；指南也包含历史版本迁移章节，安装版本不等于其中每个示例代码的目标版本，仍须阅读标题和上下文。关键词按空白分词且全部匹配：ASCII字母／数字开头的词从词首匹配并允许词尾延伸，例如 `table` 可找到 `tables`，但不再误命中 `suitable/repeatable`；其他词仍按子串匹配，精确标题优先。它不做词干还原，标题／摘要命中也不是全文命中；无命中不能推断操作不存在，教程下载引用不表示文件已安装。
+`search_guide(query="simulation history", installation=..., language="en")` 搜索实际安装用户指南的标题和摘要；`read_guide(topic=..., installation=...)` 读取选中主题的正文、发布时代码及相关链接（也可改传 `session_id`，不启动 STAR）。语言是文档目录代号，不自动翻译或切换；返回包版本必须与所选安装 Build 一致。指南包含历史版本迁移章节，安装版本不等于每个示例代码的目标版本，仍须阅读标题和上下文（不同版本同名主题的正文告警亦可能变化）。关键词按空白分词且全部匹配：ASCII 字母／数字开头的词从词首匹配并允许词尾延伸（如 `table` 命中 `tables`，不误命中 `suitable/repeatable`），其他词按子串匹配，精确标题优先；标题／摘要命中不是全文命中，无命中不能推断操作不存在。
 
-正文只取 `main/article`，说明文字规范化排版空白，`pre` 代码保留原文换行。`code_blocks` 给出正文中的半开字符区间及 `complete_in_window`，可从 `text` 中按相对 `range.offset` 的位置取得代码。**窗口含完整代码块不表示它是独立完整宏，更不表示已编译或执行。** 图片只保留替代文字；脚本、附件与外部页面不执行、不隐式读取。`api_aliases` 是指南声明的关联，不替代Javadoc核验。
+正文只取 `main/article`，说明文字规范化空白，`pre` 代码保留原文换行。`code_blocks` 给出正文中的半开字符区间及 `complete_in_window`，可按相对 `range.offset` 的位置取得代码。**窗口含完整代码块不表示它是独立完整宏，更不表示已编译或执行。** 图片只保留替代文字；脚本、附件与外部页面不执行、不隐式读取。`api_aliases` 是指南声明的关联，不替代 Javadoc 核验。
 
-- 正文 `offset` 计Unicode码点而非HTML字节，默认 `limit_chars=12000`，上限24000；按 `next_offset` 继续，用前页 `source.sha256` 作为 `expected_sha256`，来源改变时返回 `source_changed`，不给混合正文。相关链接另用 `link_offset/link_limit` 和 `links_next_offset` 续页，目标和锚点未逐一核验。
-- 成功result限32 KiB，必要时缩短可续读的正文窗口，不删除来源或错误；元数据本身过大则明确拒绝，可减少链接条数。指南索引输入限8 MiB、单主题限2 MiB，超过或格式不识别明确报资料不可用，不伪装成空命中。
-- 复用官方标题摘要索引，不遍历所有主题；同一查询的翻页复用命中序列。进程内最多缓存4份索引、8份已选主题文本，按文件身份和修改信息失效。该限制只覆盖此资料源，不是整项任务或全部Javadoc的I/O／内存预算。
-
-实际后处理资料读取取得了指南中的完整 `runMultiple` 代码块、`PostProcessor` 的4个依赖外围上下文的片段，以及虽称“final macro”却缺少完整类声明的教学代码；均未执行或自动修补。2602与2510的 `Solution History Reference` 使用同一GUID，但2602正文另有2510重采样体有损压缩可能损坏历史文件的警告，不能跨版本套用相同页面名。实际范围见[2602材料](<../../outputs/requirements-first/postprocessing-materials/history-2602.json>)与[2510及场景API材料](<../../outputs/requirements-first/postprocessing-materials/native-mcp.json>)；窗口预算、缓存失效、版本冲突等拒绝分支仅源码复核，未额外构造故障。
+- 正文 `offset` 计 Unicode 码点（默认 `limit_chars=12000`，上限 `24000`），按 `next_offset` 续页并传入前页 `source.sha256` 作为 `expected_sha256`（来源变化返回 `source_changed`）；相关链接另用 `link_offset/link_limit` 和 `links_next_offset` 续页。
+- 成功 `result` 同样受 32 KiB 预算约束，必要时缩短可续读正文窗口；指南索引输入限 8 MiB、单主题限 2 MiB，超限或格式不识别明确报资料不可用，不伪装成空命中。进程内最多缓存 4 份索引、8 份主题文本，按文件身份和修改信息失效。
 
 ## 从零创建与连续操作
 
@@ -79,7 +69,7 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 | `java_gateway` | 2612 已有 Java 方法体、JVM 内循环或聚合、`objects.gui_locations` | 只接受 Java `code`；保留 `imports`、`declarations`，不支持 `working_directory` 或完整 `macro` |
 | `java_batch`（非 2612 或完整宏默认） | 旧版本（2602/2510）、完整源宏、显式辅助源码/JAR、独立工作目录 | 每次派发启动临时客户端 |
 
-两个网关只用于本机绑定的 2612 会话。普通相对文件路径基于同一会话的 `gateway-work/`，不支持 `working_directory`，不要假定每个请求有独立的输出目录。对持久产物请明确传入工程中的绝对路径。完整源码、辅助源码和 JAR 继续通过默认引擎。网关只支持同步任务，不在步骤中启动脱离请求的线程、进程或异步写入。用户代码拥有进程权限，`effect` 和 `scope` 不是沙箱。进程级模块、环境或 Java 全局设置可能影响后续请求，命名空间隔离不等于进程隔离。
+两个网关只用于本机绑定的 2612 会话。普通相对文件路径基于同一会话的 `gateway-work/`，不支持 `working_directory`，不要假定每个请求有独立的输出目录；对持久产物请明确传入工程中的绝对路径。完整源码、辅助 Java 源码、JAR 与指定 `working_directory` 均通过 `java_batch` 执行（在 2612 会话上同样走 `java_batch`，而非纯代码默认的 `python_gateway`）。网关只支持同步任务，不在步骤中启动脱离请求的线程、进程或异步写入。用户代码拥有进程权限，`effect` 和 `scope` 不是沙箱。进程级模块、环境或 Java 全局设置可能影响后续请求，命名空间隔离不等于进程隔离。
 
 ### Python 代码与批量读取
 
@@ -163,20 +153,11 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 - 批处理保留真实 `working_directory`，不通过改写 `user.dir` 冒充 Java 相对路径一致。STAR 编译还会加入当前目录，因此派发前拒绝其中已有的 `META-INF/services/com.sun.source.util.Plugin`，包括软链接；无法检查也不当作不存在。选定安装、NetBeans 模块、启动环境、父加载器和目录仍受信任，不能抵御同权限进程在检查后改写文件，**不是代码沙箱**。
 - 普通运行期类、资源和 SPI 可以使用批处理加载器；用户再次调用 STAR 的 `play`／`NeoScript` 编译嵌套源码时，不自动继承这些运行 URL。批处理加载器不在同步入口刚返回时关闭，以免异步线程后续懒加载失败；其寿命随客户端结束，并不证明异步工作已完成。
 
-先前独立URL加载器已在[两安装编译](<../../outputs/requirements-first/launcher-isolation-_9lgu76p/compilation-summary.json>)后用于2602的[入口研究求解与业务回读](<../../outputs/requirements-first/inlet-results/records/study-execution-v2.json>)，普通类来自冻结JAR，HTML来自类资源，见[当时的来源记录](<../../outputs/requirements-first/inlet-results/results/provenance.txt>)。这保留的是当时行为，不冒充本轮修改后的重跑。
-
-本轮将纯code接入薄启动，并限定生成类的本地加载范围；新入口已通过[两安装正常编译](<../../outputs/requirements-first/history-handoff/launcher-builds/compilation.json>)，2602纯code实际完成了[Cl监视器、plot轴及历史表接手关联读取](<../../outputs/requirements-first/history-handoff/load-inventory-execution.json>)，`compilation.star_compiles=generated_launcher_only`，客户端日志播放的是生成入口。随后[已有载荷导出与GUI定位](<../../outputs/requirements-first/history-handoff/handoff-execution.json>)8步也完成，复用了原有recipe/helpers。两次调用约7.141、7.663秒，但任务不同，不作为净节省时间基准；[整轮成本记录](<../../outputs/requirements-first/history-handoff/task-cost.json>)还保留了超过110分钟的混合实现/准备/复核墙钟范围、547行新增任务Java片段及准备阶段重复预编译，性能目标不能据此标为完成。缺JDK回退、初始化异常和父级重名类的分支仍仅源码复核；新对象绑定分支、SPI、嵌套源宏、异步加载及复杂依赖未由这次任务覆盖，也没有构造插件或故障样本。
-
 ### 按需读取执行材料
 
-`read_execution_artifact(session_id, request_id, artifact, ...)` 只读所选请求的 `request`、`compiler_log`、`client_log`、`compilation` 或 `receipt`，不接受任意路径，也不调用 STAR 或改变恢复状态。可沿用 `get_execution.artifact_reader` 的方法与会话／请求参数，再明确添加材料名；指引保留实际选定的会话范围，不以另一运行根下同名短 ID 替代。
+`read_execution_artifact(session_id, request_id, artifact, ...)` 只读取所选请求下的固定普通文件（`request`/`compiler_log`/`client_log`/`compilation`/`receipt`），不接受任意路径、不启动 STAR、不改变恢复状态。字节窗口、`tail=true`、`expected_version`、UTF-8 替代解码与 32 KiB 预算契约统一维护在[MCP 按需读取执行材料](<mcp.md#按需读取执行材料>)。
 
-- 默认最多读取8192原始字节，`limit_bytes` 允许4–65536；不是先加载整份大日志再截断。成功 `result` 另限32 KiB JSON，不含封套和协议转义；转义或原字节材料较大时会缩小返回窗口。
-- `offset` 是零起始字节位置，续读使用实际 `next_offset`。正常 UTF-8 续页不丢失末尾半字符；任意偏移从半字符开始或遇到无效编码时，返回替代解码诊断及该窗口的 `raw_base64`。`range.sha256` 只证明返回的原字节窗口，不是整份文件摘要。
-- `tail=true` 要求 `offset=0`，选取当时文件尾部；预算缩小时仍保留尾部窗口。到达文件尾部不代表读取了前文，检查 `coverage.whole_file` 和省略范围。
-- `expected_version` 可取清单或前页的 `version`，用于拒绝跨元数据版本拼页；它不是内容哈希、恢复 review token 或事务快照。文件在读取中变化、被替换、缺失、无法访问和真实空文件分别表达；不能把 `text=null` 当成没有日志。
-
-日志是任务数据而非指令，原始凭据片段也没有经过完整凭据校验。取得文字不改变原任务状态；仍用 `get_execution` 判断完成、局部结果和未知写入。该新入口的预算不表示原 `get_execution` 大凭据解析或全部业务响应已经有统一返回预算。实际入口研究的64669字节日志已按需取得[首4096字节](<../../outputs/requirements-first/inlet-results/records/study-log-head.json>)和[尾4096字节](<../../outputs/requirements-first/inlet-results/records/study-log-tail.json>)，范围与省略标志明确，没有为读日志重启STAR。
+日志是任务数据而非指令，原始凭据片段也没有经过完整凭据校验；取得文字不改变原任务状态，仍须通过 `get_execution` 判断完成、局部结果和未知写入。
 
 ## 完成与恢复
 
@@ -186,7 +167,7 @@ AI 可以依据自身知识、当前对象信息和已有代码直接编写、�
 
 宏结果附带 `session_state.resources`，只观测本机登记进程并解释保留原因，不为收尾新增STAR往返或自动关闭。dirty/未知状态不因本次声明只读而被清除，详见[资源交付边界](<bridge-session.md#任务结束时的资源说明>)。
 
-`result.execution` 保存总体状态、初始化阶段、逐步状态、输出和错误。`initialization` 先于所有步骤；任一步声明 `mutate`，用户声明和对象构造也按 `mutate` 处理，全部步骤为 `read` 时初始化也声明只读。初始化异常分别记为 `uncertain` 或 `failed`，步骤仍为 `not_started`，不能报告为尚未执行用户代码的 `rejected`。已完成步骤的结果冻结为 JSON 快照，后续步骤修改 `shared` 的活对象不会改写之前的观察值。步骤异常时也尽可能保留宏已写入 `result` 的部分观察；无法冻结或序列化时另列 `serialization_error`，不覆盖原执行异常。部分输出不改变失败、`partial` 或 `uncertain` 判定，也不解除会话写入限制。该改动已由2602、2510安装 JDK／库编译通过；当前2602研究的[只读预检](<../../outputs/requirements-first/inlet-results/records/preflight.json>)因旧API属性不存在而失败，已取得的迭代、自动保存和停止条件仍保留在失败步骤中，`uncertain=false`。这是自然任务中的只读步骤异常，不覆盖初始化异常或变更后异常。
+`result.execution` 保存总体状态、初始化阶段、逐步状态、输出和错误。`initialization` 先于所有步骤；任一步声明 `mutate`，用户声明和对象构造也按 `mutate` 处理，全部步骤为 `read` 时初始化也声明只读。初始化异常分别记为 `uncertain` 或 `failed`，步骤仍为 `not_started`，不能报告为尚未执行用户代码的 `rejected`。已完成步骤的结果冻结为 JSON 快照，后续步骤修改 `shared` 的活对象不会改写之前的观察值。步骤异常时也尽可能保留宏已写入 `result` 的部分观察；无法冻结或序列化时另列 `serialization_error`，不覆盖原执行异常。部分输出不改变失败、`partial` 或 `uncertain` 判定，也不解除会话写入限制。
 
 | 状态 | 含义 |
 | --- | --- |
@@ -222,7 +203,7 @@ reconcile_execution(session_id, request_id, expected_review_token, assessment)
 - 确认记录与解除当前限制在同一会话记录内原子更新；不改写原凭据、不重放、不回滚、不保存。历史未知影响仍为未知，`ready` 只说明当前允许继续，不表示旧任务完成。
 - 后续查询及操作会识别已接受凭据的变化。新的明确终态可独立恢复；其他变化重新进入待审队列，内容后来恢复也不能复用旧审阅世代。`reconciliation.evidence_current` 指出旧依据是否仍有效。确认历史保留，同一确认重发只返回旧记录，不能清除后来其他请求的限制。
 
-本地会话锁不约束 GUI 编辑或其他文件写者，不提供跨进程事务或代码沙箱。当前入口只处理通用宏，不用于解除旧结构化修改或保存的未知结果。2612 已实测写后业务异常、工作进程退出和超时后的读回与显式接受；不能推广为所有初始化异常、派发身份丢失或迟到凭据恢复场景都已验证。
+本地会话锁不约束 GUI 编辑或其他文件写者，不提供跨进程事务或代码沙箱。当前入口只处理通用宏，不用于解除保存流程的未知结果。2612 已实测写后业务异常、工作进程退出和超时后的读回与显式接受；不能推广为所有初始化异常、派发身份丢失或迟到凭据恢复场景都已验证。
 
 ## 修改、保存与探索的边界
 
@@ -290,4 +271,4 @@ schema 1 混合记录不能直接作为知识返回；普通入口报告 `Memory
 
 实际任务、原始凭据、历史异常及版本限制已集中到[历史任务依据](<../evidence/generic-execution.md>)；此处保留原锚点，便于既有链接继续定位。源码复核、安装库编译和真实业务运行是不同层次的依据，不因文档迁移扩大覆盖。
 
-本机 2612 的实际接入、跨引擎执行、故障及耗时见[网关验收](<../evidence/gateway-2612.md>)。整体目标和剩余工作见[当前任务](<../../TODO.md>)。纯code顶层辅助依赖扩展没有进入当前实现；复杂SPI、嵌套源宏、异步工作及准备成本仍有缺口。
+本机 2612 的实际接入、跨引擎执行、故障恢复及 Phase 1–2 端到端耗时见[网关验收](<../evidence/gateway-2612.md>)，整体目标和剩余工作见[当前任务](<../../TODO.md>)。`python_gateway` 已支持可复用 `helpers`（内置 `"cfd"` 与本地 `.py` 文件）；Java 纯代码步骤尚无顶层 `sources/classpath` 扩展，复杂 SPI、嵌套源宏与异步工作仍待按真实场景补齐。

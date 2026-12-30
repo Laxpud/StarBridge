@@ -14,7 +14,7 @@ Public user-facing release notes in reverse chronological order.
 ### Added
 
 - Add `helpers` parameter on `python_gateway` `execute_macro` calls (supporting built-in `"cfd"` helper pack `src/starbridge/helpers/cfd.py` and explicit local `.py` files, pre-dispatch syntax checked, SHA-256 bound into `request_id` fingerprints, and isolated per request without mutating `sys.modules`), exposed via `get_contract` (`capabilities.generic_execution.builtin_helpers`).
-- Add domain workflow skill `skills/starbridge-starccm/` (`SKILL.md` + `agents/openai.yaml`) covering STAR-CCM+ 2612 unified gateway selection, `helpers=["cfd"]`, GUI `release_gateway`, expression unit syntax, `getFunction` trap avoidance, autosave/non-overwrite guards, and working-memory hygiene, packed across all three client manifests alongside `starbridge-install-test`.
+- Add domain workflow skill `skills/starbridge-starccm/` (`SKILL.md` + `agents/openai.yaml`) covering STAR-CCM+ 2612 unified gateway selection, `helpers=["cfd"]`, GUI `release_gateway`, expression unit syntax, `getFunction` trap avoidance, autosave/non-overwrite guards, and working-memory hygiene, packed across all three client manifests.
 - Add `release_gateway(session_id)` method (bringing the converged surface to 22 business methods across 5 capability groups) and optional `release_gateway=true` flag on `execute_macro` / `execute_recipe` for immediate gateway retirement without closing the session or GUI.
 - Add configurable per-session (`open_session(..., gateway_idle_seconds=...)`) and environment-variable (`STARBRIDGE_GUI_GATEWAY_IDLE_SECONDS`, `STARBRIDGE_OWNED_GATEWAY_IDLE_SECONDS`) gateway idle auto-release timeouts, tightening external GUI default idle timeout from 8s to 5s.
 - Add native `python_gateway` implementations for 7 of 8 built-in recipes (`solver.status`, `solver.step`, `solver.run`, `mesh.generate`, `plot.export`, `table.export`, `report.export`) preserving autosave and `CREATE_NEW` non-overwrite guards, and extend working-memory recipes and `memory_safety` secret checks to support Python recipes.
@@ -29,11 +29,11 @@ Public user-facing release notes in reverse chronological order.
 - Make `python_gateway` the default engine for pure `code` `execute_macro` calls (and supported `execute_recipe` calls, with `objects.gui_locations` defaulting to `java_gateway`) on local STAR-CCM+ 2612 sessions when `engine` is omitted, binding the resolved effective engine into the `request_id` fingerprint and exposing `default_engine` in session metadata.
 - Converge the public MCP/CLI surface to 22 business methods across 5 capability groups (`work`, `api`, `memory`, `recipes`, `reference`) behind the 3 progressive-disclosure tools, move capability metadata into `get_contract` / `starbridge://contract`, and report `gateway_available` in `discover_installations`.
 - Update built-in `objects.gui_locations` recipe to navigate directly from the current `Simulation` root `SimulationProcessNode` via optional `child_path` (`java_class`/`name`) and `property_name` with no `object_id` or `DiscoveryRuntime` dependency.
-- Relocate shared utilities (`core/json_io.py`, `core/javadoc.py`, `java_literal` in `java_runtime.py`, `ModificationRejected` in `session_bridge.py`) and remove legacy `inspect`/`describe`/`read`/`modify` subcommands from `session_bridge.py` (`--catalog-release` replaced by `--release` on `start`).
+- Remove legacy `inspect`/`describe`/`read`/`modify` subcommands from `session_bridge.py` (`--catalog-release` replaced by `--release` on `start`), and normalize the Chinese README path from `docs/README.cn.md` to root `README.zh-CN.md`.
 
 ### Removed
 
-- Remove bundled static catalog JSONs for STAR-CCM+ `2510` and `2602` (~9.4 MiB), `BridgeFileMacro.java`, `CatalogRuntime.java`, `DiscoveryRuntime.java`, and stale `tools/validation/discovery_*.py` scripts; archive the 8 legacy structured/file-bridge tech docs under `docs/archive/`.
+- Remove bundled static catalog JSONs for STAR-CCM+ `2510` and `2602` (~9.4 MiB), `BridgeFileMacro.java`, `CatalogRuntime.java`, `DiscoveryRuntime.java`, stale `tools/validation/discovery_*.py` scripts, and the redundant `skills/starbridge-install-test/` smoke-test skill (replaced by `skills/starbridge-starccm/`); archive legacy structured/file-bridge docs and obsolete snapshots under `docs/archive/`.
 
 ### Fixed
 

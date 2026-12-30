@@ -1,6 +1,6 @@
 # 目录驱动的描述与读取
 
-[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [离线目录工具](catalog.md) · [目录修改](catalog-modifier.md) · [Inspector 快照](inspector.md) · [当前任务](../../TODO.md)
+[返回项目入口](../../README.zh-CN.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [离线目录工具](catalog.md) · [目录修改](catalog-modifier.md) · [Inspector 快照](inspector.md) · [当前任务](../../TODO.md)
 
 文件和后台会话 Runner 的 `describe`、`read` 已通过同一份候选目录、人工调用映射和类型适配器访问当前算例。执行前精确核对正在运行的 STAR server 版本，再按类型、名称及父对象定位目标。[属性修改与张量方法切换](catalog-modifier.md)也复用这些定位与读取管线；统一 `modify_property` 使用同一目录修改器；兼容 `inspect` 快照也通过独立布局复用相同候选声明、成员映射和读取适配器，见 [Inspector](inspector.md#快照布局与共享调用)。
 
@@ -365,4 +365,4 @@ Javadoc 的 `StarBeanProperty.link` 表示属性变化通知联动，不能作�
 
 ## 验证范围与剩余工作
 
-既有验证结果与复现材料见[验证记录](../evidence/catalog-runtime.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](evidence/catalog-runtime.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。

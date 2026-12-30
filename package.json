@@ -1,7 +1,7 @@
 {
   "name": "@laxpud/dsh-starbridge",
   "version": "0.1.2",
-  "description": "Operate STAR-CCM+ through local MCP with a 2612 unified gateway workflow skill and install smoke check.",
+  "description": "Operate STAR-CCM+ through local MCP with a 2612 unified gateway workflow skill.",
   "type": "module",
   "main": "integrations/deepseek-harness/index.js",
   "files": [

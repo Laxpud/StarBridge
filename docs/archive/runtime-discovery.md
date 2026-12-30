@@ -1,6 +1,6 @@
 # 运行时对象树与属性发现
 
-[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [MCP 与共享 JSON CLI](../tech/mcp.md) · [行为规格](spec-2026-10-30-12-24.md)
+[返回项目入口](../../README.zh-CN.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [MCP 与共享 JSON CLI](../tech/mcp.md) · [行为规格](spec-2026-10-30-12-24.md)
 
 发现入口从当前连接的算例枚举实际对象和 Bean 属性，再用通用规则、官方 Javadoc 声明及成员指纹生成读取计划。Agent 无需先知道人工目录的 `type_id`；新增同类属性也不必逐项添加手工定位映射。它不复刻 GUI，不执行网格或求解。
 
@@ -222,4 +222,4 @@ python3 starbridge.py read_properties --arguments /absolute/read-node.json
 
 ## 验证范围
 
-既有验证结果与复现材料见[验证记录](../evidence/runtime-discovery.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](evidence/runtime-discovery.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。

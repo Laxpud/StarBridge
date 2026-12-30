@@ -1,6 +1,6 @@
 # Inspector 对象快照
 
-[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [目录描述与读取](catalog-runtime.md) · [文件入口](bridge-file.md) · [后台会话](../tech/bridge-session.md)
+[返回项目入口](../../README.zh-CN.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [目录描述与读取](catalog-runtime.md) · [文件入口](bridge-file.md) · [后台会话](../tech/bridge-session.md)
 
 Inspector 通过共享目录读取算例对象清单、关键属性和归属关系，保留 schema 1 快照格式。文件与会话 `inspect` 使用相同格式；会话赋值仅在 `audit=true` 时附带完整快照和 Diff。独立文件修改仍另存、重载并核对快照及目标属性。旧修改请求与 `set-scalar` 已删除，见[迁移说明](modifier.md)。
 
@@ -76,4 +76,4 @@ Inspector 不调用报告求值、网格生成、求解或工作流执行。当�
 
 ## 验证范围
 
-既有验证结果与复现材料见[验证记录](../evidence/inspector.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](evidence/inspector.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。

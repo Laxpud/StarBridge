@@ -46,3 +46,24 @@ python -m unittest discover -s tests -v
 系统 Python 没有安装随附的 Py4J 时，两项帧测试跳过，第二条命令用真实 Py4J 与本地成对套接字核对认证和业务半帧、空 EOF、正常 Java 异常、禁止重发。隔离会话测试跨进程核对锁传递、控制端消失、重连和审阅记录变化。Java 程序用小预算与模拟会话桩验证超限停止、已完成结果保留和写后未知，不验证任意用户代码的内存占用。没有启用全局守护进程或修改用户环境。
 
 实现提交 `dbc6e18` 的全量套件共 144 项，在带 JDK 25.0.2 的常规环境通过 142 项，另两项在 2612 随附解释器通过。后者同时通过网关运行时、会话和 Python 步骤三个测试模块的全部 29 项。以 MCP SDK 方法目录核对，公开入口仍为 3 个、业务方法 31 个；`work` 的 9 个方法一次展开为 29056 字节，未超过 32 KiB。使用示例已通过参数 schema 和 Python 步骤编译检查。此项度量不含协议封套，不等同于实际会话 token 消耗。
+
+## Phase 1–2 端到端实测（2026-12-29，提交 `69b6eb2` / `510d815`）
+
+在同一本机 STAR-CCM+ 2612 Build `21.06.007` R8 环境下，使用临时副本（原件 SHA-256 验证不变、事后清理全部临时目录与进程）复测默认 `python_gateway`、Python 内置配方、可复用 `helpers` 与显式/原子 `release_gateway`：
+
+### Phase 1：默认引擎、Python 配方与网关释放
+
+| 场景（通道副本 909 单元 / 隔离普通 GUI） | 引擎（自动选择） | 观测结果 |
+|---|---|---|
+| 后台 `open_session(..., gateway_idle_seconds=60)` | — | **11.396 s**，`default_engine="python_gateway"`，服务 RSS 451.1 MiB |
+| 省略 `engine` 的首次冷连与 5 次热读 | `python_gateway` | 冷连 **4.206 s**（RSS 970.0 MiB）；热读中位 **4.47 ms**（区间 3.74–7.05 ms） |
+| `solver.status` / `report.export` / `solver.step(1)` | `python_gateway` | **26.31 ms** / **38.84 ms**（重复目标被 `CREATE_NEW` 拒绝）/ **34.54 ms**（迭代 5→6） |
+| `objects.gui_locations`（省略 `engine`） | `java_gateway` | **908.02 ms**，正常返回标准树定位 |
+| `execute_macro(..., release_gateway=True)` 与显式 `release_gateway` | `python_gateway` | 释放耗时 **628.5–727.9 ms**，RSS 从 970.0 回落至 **454.9 MiB**（回收约 515 MiB），会话保持 `ready`；空闲重复调用幂等（0.001 ms） |
+| 隔离普通 2612 GUI（私有 `Xvfb`，无 `-pygateway`/`-macro`） | `python_gateway` | 接入 **7.432 s**，默认读取 **4.113 s**，显式 `release_gateway` **728.9 ms** 后原 GUI 与 STAR 服务保持存活 |
+
+### Phase 2：`helpers` 辅助模块与端到端工作流
+
+- **工作流 A（后台批量，8 轮工具调用，端到端总墙钟 18.091 s）**：`open_session` **11.411 s**（RSS 451.3 MiB）→ `helpers=["cfd"]` 全量摘要冷连 **4.376 s**（RSS 962.4 MiB，且验证 `get_field_function` 缺失返回 `None` 不静默创建）→ `"cfd"` + 自定义 `.py` 辅助模块创建 `<1 deg>` 全局角度参数并回读 **47.37 ms** → `solver.step(1)` **35.50 ms**（迭代 5→6）→ `report.export` **23.04 ms** → `bulk_doubles` 读 6 点历史 **15.45 ms**（5 次热操作合计 **121.36 ms**）→ `release_gateway` **1.379 s**（RSS 回收至 456.0 MiB）→ `close_session`。
+- **工作流 B（隔离普通 2612 GUI，3 轮 Bridge 调用，总 Bridge 墙钟 12.268 s）**：`open_session(..., gateway_idle_seconds=3.0)` 接入 **7.381 s** → 单次 `execute_macro(helpers=["cfd"], release_gateway=True)` 合并完成区域/自动保存检查、区域改名、回读、恢复与同锁网关释放（合计 **4.886 s**，其中释放 **628.1 ms**，原 GUI 与 STAR 服务保持存活）→ `close_session` 干净断开。
+- **离线回归（`510d815`）**：171 项常规 + 2612 `ccmpython3` 单元测试全部通过（含 `helpers`、`skills/starbridge-starccm` 规范与 `dsh_local_install.py --pack-only` 装箱核对）。

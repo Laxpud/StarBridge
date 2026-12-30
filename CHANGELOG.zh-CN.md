@@ -14,7 +14,7 @@
 ### 新增
 
 - 为 `python_gateway` 的 `execute_macro` 增加 `helpers` 可复用 Python 辅助模块参数（支持内置 `"cfd"` 辅助包 `src/starbridge/helpers/cfd.py` 与本地 `.py` 绝对路径，派发前语法编译、按 SHA-256 纳入 `request_id` 指纹、按请求隔离加载且不污染 `sys.modules`），并在 `get_contract`（`capabilities.generic_execution.builtin_helpers`）中暴露内置列表。
-- 新增 STAR-CCM+ 2612 领域工作流 Skill `skills/starbridge-starccm/`（`SKILL.md` 与 `agents/openai.yaml`），覆盖统一网关选型、`helpers=["cfd"]`、GUI 释放、单位表达式、场函数静默创建防坑、自动保存/防覆盖与工作记忆规范，与 `starbridge-install-test` 一并纳入三端分发清单。
+- 新增 STAR-CCM+ 2612 领域工作流 Skill `skills/starbridge-starccm/`（`SKILL.md` 与 `agents/openai.yaml`），覆盖统一网关选型、`helpers=["cfd"]`、GUI 释放、单位表达式、场函数静默创建防坑、自动保存/防覆盖与工作记忆规范，并纳入三端分发清单。
 - 新增 `release_gateway(session_id)` 业务方法（收敛后的公开接口共 22 个业务方法、5 个能力组），并在 `execute_macro` 与 `execute_recipe` 增加可选 `release_gateway=true` 标志，支持执行完毕后立即释放常驻网关而不关闭会话或原 GUI。
 - 支持通过 `open_session(..., gateway_idle_seconds=...)` 与环境变量（`STARBRIDGE_GUI_GATEWAY_IDLE_SECONDS`、`STARBRIDGE_OWNED_GATEWAY_IDLE_SECONDS`）配置网关空闲释放时长，并将外部 GUI 默认空闲释放从 8 秒缩短至 5 秒。
 - 为 8 个内置配方中的 7 个（`solver.status`、`solver.step`、`solver.run`、`mesh.generate`、`plot.export`、`table.export`、`report.export`）补齐原生 `python_gateway` 实现（保留自动保存预检与 `CREATE_NEW` 不覆盖保护），并扩展工作记忆配方及写前密钥检查以支持 Python 配方。
@@ -29,11 +29,11 @@
 - 本机 STAR-CCM+ 2612 会话在省略 `engine` 时，纯 `code` 的 `execute_macro` 请求及支持 Python 网关的 `execute_recipe` 请求默认自动选用 `python_gateway`（仅支持 Java 的 `objects.gui_locations` 自动选用 `java_gateway`），有效引擎纳入 `request_id` 指纹并在会话元数据中返回 `default_engine`。
 - 将公开 MCP/CLI 业务方法收敛至 22 个（5 个能力组：`work`、`api`、`memory`、`recipes`、`reference`，仍由 3 个按需入口承载），将能力汇总迁入 `get_contract` 与 `starbridge://contract` 的 `capabilities` 字段，并在 `discover_installations` 中报告 `gateway_available`。
 - 调整内置 `objects.gui_locations` 配方，改为从当前 `Simulation` 根节点 `SimulationProcessNode` 按可选 `child_path`（`java_class`/`name`）与 `property_name` 定位，不再依赖 `object_id` 或 `DiscoveryRuntime`。
-- 迁出共用基础设施（`core/json_io.py`、`core/javadoc.py`、`java_runtime.py` 中的 `java_literal`、`session_bridge.py` 中的 `ModificationRejected`），移除 `session_bridge.py` 中的旧 `inspect`/`describe`/`read`/`modify` 子命令（`start` 的 `--catalog-release` 改为 `--release`）。
+- 移除 `session_bridge.py` 中的旧 `inspect`/`describe`/`read`/`modify` 子命令（`start` 的 `--catalog-release` 改为 `--release`），并将中文 README 路径从 `docs/README.cn.md` 规范化至仓库根目录 `README.zh-CN.md`。
 
 ### 移除
 
-- 移除 STAR-CCM+ `2510` / `2602` 随包静态目录 JSON（约 9.4 MiB）、`BridgeFileMacro.java`、`CatalogRuntime.java`、`DiscoveryRuntime.java` 及过时的 `tools/validation/discovery_*.py` 脚本；将 8 篇旧结构化与文件桥接技术文档移入 `docs/archive/` 归档。
+- 移除 STAR-CCM+ `2510` / `2602` 随包静态目录 JSON（约 9.4 MiB）、`BridgeFileMacro.java`、`CatalogRuntime.java`、`DiscoveryRuntime.java`、过时的 `tools/validation/discovery_*.py` 脚本以及冗余的 `skills/starbridge-install-test/` 测试 Skill（由 `skills/starbridge-starccm/` 替代）；将旧结构化/文件桥接文档与过时快照归档至 `docs/archive/`。
 
 ### 修复
 

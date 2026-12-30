@@ -1,6 +1,6 @@
 # STAR 版本选择与目录维护
 
-[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [目录工具](catalog.md) · [文件入口](bridge-file.md) · [后台会话](../tech/bridge-session.md)
+[返回项目入口](../../README.zh-CN.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [目录工具](catalog.md) · [文件入口](bridge-file.md) · [后台会话](../tech/bridge-session.md)
 
 StarBridge 的结构化目录按精确产品版本和 Build 选择。当前随附 `2602 / 21.02.007` 与 `2510 / 20.06.007`；两者分别保存从对应安装生成的候选 API、人工调用映射、兼容快照布局和语义说明。相同 release 的其他 Build、未登记版本及混合版本的结构化计划均拒绝，不自动回退。通用生命周期与 Java 宏不以目录登记为前提，但仍须实际版本检测、所选安装 JDK 预编译及运行时身份检查；通用入口存在不表示未知版本已验证。
 
@@ -32,4 +32,4 @@ python3 bridge/runner/session_bridge.py start example-2510.sim \
 
 ## 版本材料与覆盖
 
-既有验证结果与复现材料见[验证记录](../evidence/catalog-versions.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](evidence/catalog-versions.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。

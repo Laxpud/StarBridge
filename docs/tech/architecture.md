@@ -2,7 +2,7 @@
 
 [返回技术入口](<index.md>) · [日常使用](<../usage.md>) · [需求](<../../StarBridge.md>) · [当前任务](<../../TODO.md>)
 
-StarBridge 以通用宏执行与 2612 统一会话网关为核心路径：一个已绑定的会话可以使用默认临时批处理客户端，也可以在本机 2612 上按需复用专属网关。旧结构化目录、运行时发现与独立 File Bridge 层已在 Phase 0 移除并归档至标签 `archive/structured-catalog`。本文说明当前组件如何协作；实际运行范围见[网关验收](<../evidence/gateway-2612.md>)和[历史任务依据](<../evidence/generic-execution.md>)。
+StarBridge 以通用宏执行与 STAR-CCM+ 2612 统一会话网关为核心路径（决策背景见 [ADR 0003](../adr/0003-2612-unified-python-gateway.md)）：本机 2612 会话上的纯代码请求与多数内置配方默认复用会话专属 `python_gateway`（同时支持 `java_gateway`）；完整 Java 宏、指定工作目录及旧版本（2602/2510）使用临时批处理客户端 `java_batch`。旧结构化目录、运行时发现与独立 File Bridge 层已从主干移除并归档至标签 `archive/structured-catalog`。本文说明当前组件如何协作；实际运行范围见[网关验收](<../evidence/gateway-2612.md>)和[历史任务依据](<../evidence/generic-execution.md>)。
 
 ## 系统上下文（C4 L1）
 
@@ -28,9 +28,9 @@ flowchart TD
     python -->|读取| docs[安装内文档]
     python -->|查询或修订| memory[用户及项目记忆文件]
     python -->|派发前编译| javac[安装JDK编译进程]
-    python -->|启动| client[临时STAR批处理客户端]
+    python -->|旧版/完整宏/生命周期：启动| client[临时STAR批处理客户端]
     client -->|连接并执行| server[已有或自有STAR服务]
-    python -->|2612 可选：本地控制通道与会话锁| worker[会话专属 ccmpython3]
+    python -->|2612 默认：本地控制通道与会话锁| worker[会话专属 ccmpython3]
     worker -->|Py4J| gateway[专属 STAR pygateway 客户端]
     gateway -->|连接并执行| server
     worker -->|核对请求和发布凭据| runtime
@@ -68,7 +68,7 @@ flowchart TD
 3. Java 包装器在身份核对通过后开始用户初始化，按步骤记录结果。完整来源宏保持自身构造、路径和 `execute()` 语义，不自动获得包装器的参数或业务结果容器。
 4. Python 整理持久凭据，并独立生成 compact/full 传输视图与登记进程资源摘要，不改原凭据、不额外启动客户端。相同请求不重新执行；失败、部分完成或未知结果保留原状态，由调用者核查后决定下一步。详细契约见[通用执行](<generic-execution.md>)。
 
-当前纯代码没有顶层 `sources/classpath` 参数；显式辅助源码/JAR 属于完整宏步骤。预编译成功的包装器类族使用本次类目录，其他类型与资源保留父优先；未完成的 helper 加载扩展不是当前实现。
+`python_gateway` 支持通过顶层 `helpers` 参数复用内置 `"cfd"` 辅助包与本地 `.py` 辅助模块；仅 Java 纯代码步骤没有顶层 `sources/classpath` 参数，显式辅助 `.java` 源码与 JAR 属于完整宏步骤。预编译成功的 Java 包装器类族使用本次类目录，其他类型与资源保留父优先。
 
 ### 并发与失败边界
 
@@ -96,7 +96,7 @@ Linux 进程身份、会话锁和 Simulation key 帮助确定当前目标，但�
 | [StarBridgeLifecycle.java](<../../src/starbridge/bridge/java/StarBridgeLifecycle.java>)、[StarBridgeLaunch.java](<../../src/starbridge/bridge/java/StarBridgeLaunch.java>)、[StarBridgeProgram.java](<../../src/starbridge/bridge/java/StarBridgeProgram.java>) | 生命周期模板、薄启动与任务包装器，分别处理身份／保存、运行加载与逐步初始化／执行凭据。 |
 | [GuiPresentation.java](<../../src/starbridge/bridge/java/GuiPresentation.java>) | 官方标准节点模型的路径、属性栏与首层菜单标签；不打开视图或执行动作。 |
 | [environment.py](<../../src/starbridge/core/environment.py>)、[session_store.py](<../../src/starbridge/core/session_store.py>) | 安装探测（含 `gateway_available` 与 `javadoc_root`）及会话存储。 |
-| [插件启动器](<../../integrations/plugin/launch.py>)、[DSH 适配器](<../../integrations/deepseek-harness/>)、[Codex 声明](<../../.codex-plugin/>)、[Claude 声明](<../../.claude-plugin/>) | 三端分发、共享 Python 环境和宿主配置；提供 [STAR-CCM+ 2612 领域工作流 Skill](<../../skills/starbridge-starccm/SKILL.md>) 与[最小安装测试 Skill](<../../skills/starbridge-install-test/SKILL.md>)。 |
+| [插件启动器](<../../integrations/plugin/launch.py>)、[DSH 适配器](<../../integrations/deepseek-harness/>)、[Codex 声明](<../../.codex-plugin/>)、[Claude 声明](<../../.claude-plugin/>) | 三端分发、共享 Python 环境和宿主配置；提供 [STAR-CCM+ 2612 领域工作流 Skill](<../../skills/starbridge-starccm/SKILL.md>)。 |
 | [Python 发行配置](<../../pyproject.toml>)、[依赖锁](<../../uv.lock>)、[资源清单](<../../MANIFEST.in>)、[Registry 元数据](<../../server.json>)、[DSH 包配置](<../../package.json>) | 发行入口、依赖和打包资源，见[分发维护](<distribution.md>)。 |
 | 根兼容入口：[starbridge.py](<../../starbridge.py>)、[MCP 转发](<../../interfaces/mcp_server.py>)、[会话 Runner 转发](<../../bridge/runner/session_bridge.py>) | 保留旧命令路径，实际实现位于 Python 包内。 |
 

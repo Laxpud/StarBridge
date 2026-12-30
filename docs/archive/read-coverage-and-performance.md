@@ -1,10 +1,10 @@
 # 读取覆盖与性能改进分析
 
-状态：**已归档，取消作为当前待实施方案**（2026-11-10）。本文围绕旧结构化读取与适配机制提出改造；[最新需求](<../../StarBridge.md>)已明确以 AI 直接使用 Java API 和宏为正常操作方式，不再沿本文的阶段安排推进。归档不代表建议已经实施或历史问题已经修复；当前差距见[目标与当前改进问题](<../specs/spec-2026-11-10-10-07.md>)，任务状态见[当前工作](<../../TODO.md>)。
+状态：**已归档，取消作为当前待实施方案**（2026-11-10）。本文围绕旧结构化读取与适配机制提出改造；[最新需求](<../../StarBridge.md>)已明确以 AI 直接使用 Java API 和宏为正常操作方式，不再沿本文的阶段安排推进。归档不代表建议已经实施或历史问题已经修复；当前差距见[目标与当前改进问题](<spec-2026-11-10-10-07.md>)，任务状态见[当前工作](<../../TODO.md>)。
 
 以下保留原分析正文，其中“当前源码”、源码行号与实施建议均对应当时基线，不代表最新实现或已确认的后续方案。
 
-分析基线：`5d59f7df32e1dd4e76f408ae6a1f3a581cfe6c75`、STAR 2602 / Build `21.02.007`。依据为[2026-11-04 复查记录](<../evidence/2026-11-04-read-coverage-recheck.md>)、当前源码及对应安装的本机 Javadoc。本轮只新增文档，不更改产品逻辑，不新增或执行测试，不操作算例。
+分析基线：`5d59f7df32e1dd4e76f408ae6a1f3a581cfe6c75`、STAR 2602 / Build `21.02.007`。依据为[2026-11-04 复查记录](<evidence/2026-11-04-read-coverage-recheck.md>)、当前源码及对应安装的本机 Javadoc。本轮只新增文档，不更改产品逻辑，不新增或执行测试，不操作算例。
 
 ## 1. 建议结论
 
@@ -19,21 +19,21 @@
 
 ### 2.1 统一了接口外形，尚未统一能力选择
 
-[对象引用解析](<../../src/starbridge/core/objects.py#L12-L37>)仍区分 runtime 和 catalog 来源；[Service 读取分支](<../../src/starbridge/core/service.py#L258-L268>)据来源选择执行器。运行时引用不能直接转换成目录 target，这是当前身份保护，而不是应当删除的多余校验。
+对象引用解析（原 `src/starbridge/core/objects.py#L12-L37`）仍区分 runtime 和 catalog 来源；[Service 读取分支](<../../src/starbridge/core/service.py#L258-L268>)据来源选择执行器。运行时引用不能直接转换成目录 target，这是当前身份保护，而不是应当删除的多余校验。
 
 因此，同一 Velocity 对象通过树入口只得到通用 Bean 规则，通过目录入口则得到专门适配的 Profile 读取管线。仅修改公开方法名或让客户端自动改用另一个 ID，并未解决这种能力分裂。
 
 ### 2.2 通用读取规则的类型集合较窄
 
-[发现策略](<../../src/starbridge/core/discovery_policy.py#L7-L41>)只登记基础值、标量 input、向量 input 和枚举 input；[规则选择](<../../src/starbridge/core/discovery_rules.py#L37-L58>)对未命中类型返回 `unsupported_value_type`，对隐藏属性先返回 `hidden_property_metadata_only`。
+发现策略（原 `src/starbridge/core/discovery_policy.py#L7-L41`）只登记基础值、标量 input、向量 input 和枚举 input；规则选择（原 `src/starbridge/core/discovery_rules.py#L37-L58`）对未命中类型返回 `unsupported_value_type`，对隐藏属性先返回 `hidden_property_metadata_only`。
 
-另一方面，[Java 编码器](<../../src/starbridge/bridge/java/CatalogRuntime.java#L1850-L1905>)已经具备 reference、collection、query、java_class 等适配能力。问题包含“已有底层能力未接入发现规则”，不能一概解释为 Java 无法读取。
+另一方面，Java 编码器（原 `src/starbridge/bridge/java/CatalogRuntime.java#L1850-L1905`）已经具备 reference、collection、query、java_class 等适配能力。问题包含“已有底层能力未接入发现规则”，不能一概解释为 Java 无法读取。
 
 不过，现有 query 编码器只接受 `ManagerWithQuery`，**不能把 `DynamicQuerySelectorInput` 直接标为 query 就算完成适配**。
 
 ### 2.3 非 CSO 代理在导航层即被挡住
 
-[发现提供器](<../../src/starbridge/bridge/java/DiscoveryRuntime.java#L74-L126>)仅给 `ClientServerObject` 子对象分配真实对象身份；其他子对象保留代理元数据。它们没有 CSO key，不能通过伪造 key 或沿用列表下标变成普通对象。
+发现提供器（原 `src/starbridge/bridge/java/DiscoveryRuntime.java#L74-L126`）仅给 `ClientServerObject` 子对象分配真实对象身份；其他子对象保留代理元数据。它们没有 CSO key，不能通过伪造 key 或沿用列表下标变成普通对象。
 
 ### 2.4 一次运行时读取通常产生两次 STAR 客户端执行
 
@@ -48,13 +48,13 @@ read_properties(runtime object)
   → 客户端 B：连接、校验绑定、读值、退出
 ```
 
-依据：[读取准备](<../../src/starbridge/core/discovery.py#L321-L355>)、[读取执行](<../../src/starbridge/core/discovery.py#L386-L407>)、[每请求启动客户端](<../../src/starbridge/bridge/runner/file_bridge.py#L198-L244>)。
+依据：读取准备（原 `src/starbridge/core/discovery.py#L321-L355`）、读取执行（原 `src/starbridge/core/discovery.py#L386-L407`）、每请求启动客户端（原 `src/starbridge/bridge/runner/file_bridge.py#L198-L244`）。
 
-前面刚调用过 `describe_object`，后面的读取仍会重新描述。已有[Java 辅助类编译缓存](<../../src/starbridge/bridge/runner/java_runtime.py#L40-L77>)、[Javadoc 元数据缓存](<../../src/starbridge/core/discovery_rules.py#L88-L105>)和[计划缓存](<../../src/starbridge/core/discovery_rules.py#L202-L213>)不会消除这两次连接与短生命周期客户端执行。
+前面刚调用过 `describe_object`，后面的读取仍会重新描述。已有[Java 辅助类编译缓存](<../../src/starbridge/bridge/runner/java_runtime.py#L40-L77>)、Javadoc 元数据缓存（原 `src/starbridge/core/discovery_rules.py#L88-L105`）和计划缓存（原 `src/starbridge/core/discovery_rules.py#L202-L213`）不会消除这两次连接与短生命周期客户端执行。
 
 ### 2.5 部分错误信息在读取结果中变粗了
 
-描述能提供 `unsupported_value_type` 或 `hidden_property_metadata_only`，但[读取结果组装](<../../src/starbridge/core/discovery.py#L386-L420>)把不支持项统一成 `unsupported_property`。这不造成假值，但使调用者难以判断该补适配、换能力来源还是尊重策略禁止。
+描述能提供 `unsupported_value_type` 或 `hidden_property_metadata_only`，但读取结果组装（原 `src/starbridge/core/discovery.py#L386-L420`）把不支持项统一成 `unsupported_property`。这不造成假值，但使调用者难以判断该补适配、换能力来源还是尊重策略禁止。
 
 ## 3. 读取能力改进：分层，不堆对象名称特例
 
@@ -78,14 +78,14 @@ read_properties(runtime object)
 
 #### 官方 API 已确认的限制
 
-[DynamicQuerySelectorInput 本机文档](</opt/Siemens/21.02.007-R8/STAR-CCM+21.02.007-R8/doc/client/html/star/common/DynamicQuerySelectorInput.html#L443-L524>)说明：
+DynamicQuerySelectorInput 本机文档（`/opt/Siemens/21.02.007-R8/STAR-CCM+21.02.007-R8/doc/client/html/star/common/DynamicQuerySelectorInput.html#L443-L524`）说明：
 
 - `getQuery()` 取得动态查询规则，`hasQuery()` 判断是否有查询。
 - `getSelectedInstances()` 在存在 query 时会抛 `NeoException`。
 - `getManager()` 带 `@Internal`，不应为了便捷解包绕过当前禁止策略。
 - `applyTo(...)` 会把选择／查询应用到 manager，属于修改，不能用于读取。
 
-[CustomMeshControl 本机文档](</opt/Siemens/21.02.007-R8/STAR-CCM+21.02.007-R8/doc/client/html/star/meshing/CustomMeshControl.html#L395-L423>)公开了 `getGeometryObjects()` 和 `getObjectsOnWhichControlApplies()`。这些可作为专用只读适配候选，但仅靠签名尚不足以证明其求值成本、无副作用以及与 GUI 所选对象的精确对应。
+CustomMeshControl 本机文档（`/opt/Siemens/21.02.007-R8/STAR-CCM+21.02.007-R8/doc/client/html/star/meshing/CustomMeshControl.html#L395-L423`）公开了 `getGeometryObjects()` 和 `getObjectsOnWhichControlApplies()`。这些可作为专用只读适配候选，但仅靠签名尚不足以证明其求值成本、无副作用以及与 GUI 所选对象的精确对应。
 
 #### 推荐读取语义
 
@@ -96,7 +96,7 @@ read_properties(runtime object)
 5. 规则和解析结果分别报告 `ok / unsupported / error / not_requested / partial` 等状态；具体枚举由正式契约确定。未知 predicate 可保留其类型和失败原因；如果另一条已核验路径能取得当前对象，仍可返回对象结果，但整体不能冒称规则已完整读取。
 6. 昂贵的动态解析由显式读取项或选项触发，不放进 `describe_object`。针对本次审查，应明确请求规则和解析结果，而不是默认全树求值。
 
-[现有 query 实现](<../../src/starbridge/bridge/java/CatalogRuntime.java#L2281-L2338>)在静态模式返回对象，动态模式只返回 predicate 和 modifiers；因此仅复用它仍不足以回答“现在选中了谁”。优先复用谓词编码能力，再单独实现拥有者相关的结果解析。
+现有 query 实现（原 `src/starbridge/bridge/java/CatalogRuntime.java#L2281-L2338`）在静态模式返回对象，动态模式只返回 predicate 和 modifiers；因此仅复用它仍不足以回答“现在选中了谁”。优先复用谓词编码能力，再单独实现拥有者相关的结果解析。
 
 ### 3.3 第二层：复用已接受的目录读取规则，而不是自动换对象
 
@@ -119,11 +119,11 @@ read_properties(runtime object)
 - 对已经公开的属性 ID 不静默更换值结构。新增语义项或声明兼容别名；若必须破坏 schema，则明确版本迁移，不沿用旧写入 expected。
 - 读到关联引用后可支持受控继续定位，但不默认递归展开。关联对象可能不在普通所有权树中，需要返回真实 relation 定位材料，不能拼一条不存在的树路径。
 
-项目已有[接受写入规则迁移机制](<../../src/starbridge/core/discovery_write.py#L106-L140>)可借鉴“按完整管线签名匹配”的结构，但读取复用不等于调用写入迁移逻辑，也不继承 setter 权限。
+项目已有接受写入规则迁移机制（原 `src/starbridge/core/discovery_write.py#L106-L140`）可借鉴“按完整管线签名匹配”的结构，但读取复用不等于调用写入迁移逻辑，也不继承 setter 权限。
 
 ### 3.4 第三层：非 CSO 代理用专用提供器处理
 
-[DirectedMeshSourceSurfaces 文档](</opt/Siemens/21.02.007-R8/STAR-CCM+21.02.007-R8/doc/client/html/star/sweptmesher/DirectedMeshSourceSurfaces.html#L178-L228>)有公开的 `getSourceSurfacesInput()`、`getSourceSurfaces()`、`getOperation()`。这表明缺口有可研究的只读入口，但不是已经完成实例验证。
+DirectedMeshSourceSurfaces 文档（`/opt/Siemens/21.02.007-R8/STAR-CCM+21.02.007-R8/doc/client/html/star/sweptmesher/DirectedMeshSourceSurfaces.html#L178-L228`）有公开的 `getSourceSurfacesInput()`、`getSourceSurfaces()`、`getOperation()`。这表明缺口有可研究的只读入口，但不是已经完成实例验证。
 
 建议优先为源面／目标面这两个实际需要的类型注册代理提供器：
 
@@ -141,7 +141,7 @@ read_properties(runtime object)
 
 ### 3.6 坐标不能退化成三个没有上下文的数
 
-[CoordinateInput 文档](</opt/Siemens/21.02.007-R8/STAR-CCM+21.02.007-R8/doc/client/html/star/common/CoordinateInput.html#L344-L427>)同时公开坐标系、定义、向量、逐分量单位。新适配器应保留这些语义，不能简单当作已有 `VectorPhysicalQuantityInput`：非笛卡尔坐标可能包含角度分量。
+CoordinateInput 文档（`/opt/Siemens/21.02.007-R8/STAR-CCM+21.02.007-R8/doc/client/html/star/common/CoordinateInput.html#L344-L427`）同时公开坐标系、定义、向量、逐分量单位。新适配器应保留这些语义，不能简单当作已有 `VectorPhysicalQuantityInput`：非笛卡尔坐标可能包含角度分量。
 
 第一阶段返回原始坐标及其单位／坐标系，不做隐式坐标变换。若以后需要统一到 Laboratory，作为另一个明确操作或读取视图，说明转换依据并单独核实。
 
@@ -187,7 +187,7 @@ read_properties(runtime object)
 
 ### 4.3 第二优先：有界多对象只读批量
 
-现有 `read_properties` 已支持同一对象多个属性；[计划合并](<../../src/starbridge/core/discovery.py#L358-L383>)也避免同对象局部编译降级后启动多个客户端。不应把这些已有能力再次包装为新优化。
+现有 `read_properties` 已支持同一对象多个属性；计划合并（原 `src/starbridge/core/discovery.py#L358-L383`）也避免同对象局部编译降级后启动多个客户端。不应把这些已有能力再次包装为新优化。
 
 真正新增的收益在于：把已定位的多个对象放进一次顺序执行的只读请求，共享版本检查、连接、公共父路径解析和请求内去重。要求：
 
@@ -215,7 +215,7 @@ read_properties(runtime object)
 
 ### 4.5 结果精简和本地 I/O 属于后续优化
 
-[引用登记](<../../src/starbridge/core/discovery.py#L44-L84>)为每个对象开 SQLite 连接，[浏览缓存](<../../src/starbridge/core/discovery.py#L175-L185>)逐对象写 JSON，可在大集合下评估事务批量化、按变化写入等优化。但本次单层 Java 内部几十毫秒与端到端数秒的差异，尚不足以证明本地 I/O 是主因。
+引用登记（原 `src/starbridge/core/discovery.py#L44-L84`）为每个对象开 SQLite 连接，浏览缓存（原 `src/starbridge/core/discovery.py#L175-L185`）逐对象写 JSON，可在大集合下评估事务批量化、按变化写入等优化。但本次单层 Java 内部几十毫秒与端到端数秒的差异，尚不足以证明本地 I/O 是主因。
 
 描述可按需返回精简能力／详细 Javadoc 元数据；完整结果仍可另存。精简不得删除错误、分页、范围、来源或会话恢复信息。读取失败需保留具体原因，避免用户再描述一次才能解释错误。
 

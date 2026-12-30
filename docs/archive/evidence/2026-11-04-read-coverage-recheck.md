@@ -1,6 +1,6 @@
 # 2026-11-04 新版读取覆盖与会话复查记录
 
-状态：**历史实测证据**，记录 2026-11-04 对 `5d59f7d` 基线的一次真实算例只读复查；不是修复完成声明，也不能据此判断当前通用宏能力。文中的“新版”与“当前源码”均指当时基线，当前实现与后续差距见[目标与当前改进问题](<../specs/spec-2026-11-10-10-07.md>)。
+状态：**历史实测证据**，记录 2026-11-04 对 `5d59f7d` 基线的一次真实算例只读复查；不是修复完成声明，也不能据此判断当前通用宏能力。文中的“新版”与“当前源码”均指当时基线，当前实现与后续差距见[目标与当前改进问题](<../spec-2026-11-10-10-07.md>)。
 
 ## 1. 版本、入口与范围
 
@@ -8,7 +8,7 @@
 - 对话中已接入的 MCP 返回契约 schema 1；没有用该旧入口的结果充当新版证据。
 - 实际复查直接导入当前源码的 `Service`，与 CLI／MCP 共用实现；契约 schema 2，统一使用 `object_id`、`describe_object`、`read_properties`。不是新版 MCP 传输端到端验收，也没有升级客户端配置。
 - STAR：2602 / Build `21.02.007`，使用实际安装内启动器和对应本机 Javadoc。
-- 算例：[当前 FA 计算快照](</home/laxpud/workspace/Cases/Airfiol_NWSE_NACA0012/cases/FA_ExportStartPoint_1@08640.sim>)。
+- 算例：当前 FA 计算快照（`/home/laxpud/workspace/Cases/Airfiol_NWSE_NACA0012/cases/FA_ExportStartPoint_1@08640.sim`）。
 - 未重新比较归档 FA 和基础文件；未核实实际网格、收敛结果或物理有效性。
 - 只执行打开、定位、描述、读取、快照、普通关闭和状态查询。没有修改设置、生成网格、求解或保存。
 - 本轮原始 JSON 保存在项目输出目录，属于本机证据而非随仓库分发的固定 fixture。下列链接在没有这些输出的其他机器上可能不可用。
@@ -33,16 +33,16 @@
 
 ### 原始证据索引
 
-- R01：[描述](<../../outputs/new-api-audit-20261104/14-airfoil-description.json>)、[实际读取](<../../outputs/new-api-audit-20261104/15-airfoil-read.json>)。
-- R02：[Cl 描述](<../../outputs/new-api-audit-20261104/16-cl-description.json>)。
-- R03：[运动描述](<../../outputs/new-api-audit-20261104/22-motion-description.json>)。
-- R04：[几何描述](<../../outputs/new-api-audit-20261104/21-background-description.json>)。
-- R05：[模型描述](<../../outputs/new-api-audit-20261104/24-flow-model-description.json>)、[求解器描述](<../../outputs/new-api-audit-20261104/17-flow-solver-description.json>)。
-- R06：[MeshSliding 子节点](<../../outputs/new-api-audit-20261104/10-meshsliding.json>)。
-- R07：[树入口描述](<../../outputs/new-api-audit-20261104/38-velocity-runtime-description.json>)、[目录入口读取](<../../outputs/new-api-audit-20261104/31-velocity-catalog-read.json>)。
-- R08：[打开](<../../outputs/new-api-audit-20261104/01-open.json>)、[普通关闭](<../../outputs/new-api-audit-20261104/39-normal-close.json>)、[最终状态](<../../outputs/new-api-audit-20261104/40-final-session-status.json>)。
-- R09：[仅开关读取](<../../outputs/new-api-audit-20261104/26-airfoil-enable-only.json>)、[Inspector 网格摘要](<../../outputs/new-api-audit-20261104/33-inspector.json#L1972-L2029>)。
-- 运行前能力查询的完整结果：[能力记录](<../../outputs/new-api-audit-20261104/03-capabilities.json>)。
+- R01：[描述](<../../../outputs/new-api-audit-20261104/14-airfoil-description.json>)、[实际读取](<../../../outputs/new-api-audit-20261104/15-airfoil-read.json>)。
+- R02：[Cl 描述](<../../../outputs/new-api-audit-20261104/16-cl-description.json>)。
+- R03：[运动描述](<../../../outputs/new-api-audit-20261104/22-motion-description.json>)。
+- R04：[几何描述](<../../../outputs/new-api-audit-20261104/21-background-description.json>)。
+- R05：[模型描述](<../../../outputs/new-api-audit-20261104/24-flow-model-description.json>)、[求解器描述](<../../../outputs/new-api-audit-20261104/17-flow-solver-description.json>)。
+- R06：[MeshSliding 子节点](<../../../outputs/new-api-audit-20261104/10-meshsliding.json>)。
+- R07：[树入口描述](<../../../outputs/new-api-audit-20261104/38-velocity-runtime-description.json>)、[目录入口读取](<../../../outputs/new-api-audit-20261104/31-velocity-catalog-read.json>)。
+- R08：[打开](<../../../outputs/new-api-audit-20261104/01-open.json>)、[普通关闭](<../../../outputs/new-api-audit-20261104/39-normal-close.json>)、[最终状态](<../../../outputs/new-api-audit-20261104/40-final-session-status.json>)。
+- R09：[仅开关读取](<../../../outputs/new-api-audit-20261104/26-airfoil-enable-only.json>)、[Inspector 网格摘要](<../../../outputs/new-api-audit-20261104/33-inspector.json#L1972-L2029>)。
+- 运行前能力查询的完整结果：[能力记录](<../../../outputs/new-api-audit-20261104/03-capabilities.json>)。
 
 ## 3. Velocity 的实际成功值
 
@@ -92,4 +92,4 @@
 
 本次复查表明，`5d59f7d` 基线的统一接口并未消除复杂值读取、代理导航或只读生命周期缺口。当时据此提出了按对象和属性契约组合读取能力、减少客户端往返并保留身份与描述符核验的建议。
 
-详细的源码依据、适配限制和分阶段建议保留在[已归档的读取覆盖与性能改进分析](<../archive/read-coverage-and-performance.md>)。该方案已取消作为当前待实施方案，不代表上述问题已修复。后续方向以[最新需求](<../../StarBridge.md>)和[当前工作](<../../TODO.md>)为准；本记录保留用于追溯历史读取范围、性能观察和会话交接，不作为逐项扩展专用适配的任务清单。
+详细的源码依据、适配限制和分阶段建议保留在[已归档的读取覆盖与性能改进分析](<../read-coverage-and-performance.md>)。该方案已取消作为当前待实施方案，不代表上述问题已修复。后续方向以[最新需求](<../../../StarBridge.md>)和[当前工作](<../../../TODO.md>)为准；本记录保留用于追溯历史读取范围、性能观察和会话交接，不作为逐项扩展专用适配的任务清单。

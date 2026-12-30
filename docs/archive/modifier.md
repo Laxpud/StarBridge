@@ -17,4 +17,4 @@
 
 会话修改不自动保存；普通赋值只核对目标与必要关联项，完整快照和 Diff 由 `audit=true` 按需取得。独立文件流程仍可用 `modify --catalog ... --execution ... --request ... --output ...`，其 schema 2/3 请求与重载检查见[目录修改](catalog-modifier.md)。
 
-历史 schema 1 验证仅保留作证据，见[原 Modifier 验证记录](../evidence/modifier.md)，不表示已删除入口仍受支持。
+历史 schema 1 验证仅保留作证据，见[原 Modifier 验证记录](evidence/modifier.md)，不表示已删除入口仍受支持。

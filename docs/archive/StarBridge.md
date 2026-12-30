@@ -1,6 +1,6 @@
 # StarBridge 目标设计
 
-[项目入口](../README.cn.md) · [当前工作](../../TODO.md) · [路线图](../roadmap.md) · [参考项目](../tech/references.md)
+[项目入口](../../README.zh-CN.md) · [当前工作](../../TODO.md) · [路线图](../roadmap.md) · [参考项目](references-2026-10-20.md)
 
 ## 项目定位
 

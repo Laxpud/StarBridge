@@ -1,6 +1,6 @@
 # 0001：采用运行时对象树与属性发现
 
-状态：已接受；其中会话 Runner 与兼容入口的安排已由 [ADR 0002](0002-plugins-sessions-and-storage.md)调整。原阶段记录见[归档](../archive/milestone-2026-10-30-15-28-runtime-discovery-and-writes.md)，当前任务见 [TODO](../../TODO.md)。
+状态：被替代（见 [ADR 0003](0003-2612-unified-python-gateway.md)）；原会话 Runner 与兼容入口的过渡调整见 [ADR 0002](0002-plugins-sessions-and-storage.md)，原阶段记录见[归档](../archive/milestone-2026-10-30-15-28-runtime-discovery-and-writes.md)。
 
 日期：2026-10-30
 

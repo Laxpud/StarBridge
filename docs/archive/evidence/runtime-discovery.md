@@ -1,6 +1,6 @@
 # 运行时发现与写入验证记录
 
-[当前技术说明](../tech/runtime-discovery.md) · [技术入口](../tech/index.md)
+[当前技术说明](../runtime-discovery.md) · [技术入口](../../tech/index.md)
 
 以下为从原专题移出的既有记录，保留当时的实现、版本与验证范围；不代表后续改造已通过相同实测。
 

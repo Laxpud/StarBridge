@@ -3,28 +3,82 @@
 <!-- mcp-name: io.github.Laxpud/starbridge -->
 
 <div align="right">
-  <strong>English</strong> | <a href="docs/README.cn.md">简体中文</a>
+  <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a>
 </div>
 
 <div align="center">
+
 <h1>StarBridge</h1>
-<p><strong>A bridge for AI agents to use STAR-CCM+ Java APIs and macros for simulation work.</strong></p>
+
+<p><strong>Connect AI coding agents directly to local STAR-CCM+ sessions with a persistent 2612 Python gateway, zero-touch GUI collaboration, offline version-locked docs, and crash-safe receipts.</strong></p>
+
 </div>
 
-## What this project is for
+## What It Does
 
-StarBridge helps AI agents inspect, modify, and automate STAR-CCM+ simulations through a local [MCP interface or shared JSON CLI](docs/tech/mcp.md), defaulting to a persistent Python gateway on local STAR 2612 and supporting Java execution across installed versions. It is in early development.
+StarBridge exposes a local MCP server (3 progressive-disclosure tools: `expand_capabilities`, `query`, `execute` covering 22 methods) and a shared JSON CLI. Instead of wrapping STAR-CCM+ into a rigid fixed tool list, it attaches to an already-open local GUI or launches an owned background server and executes bounded Python or Java steps directly against the installed STAR-CCM+ API. On STAR-CCM+ 2612, both GUI and background sessions use an isolated `-batch pygateway` client by default—leaving STAR's interactive GUI Python Console untouched while giving AI millisecond round-trips and full process isolation.
 
-- **Read settings:** use bounded Python or Java execution steps (and reusable helpers such as `cfd`) to read task-relevant settings, relationships, and bulk arrays in one call, with local Javadoc and User Guide lookup on demand. See [usage](<docs/usage.md>) and [generic execution](docs/tech/generic-execution.md).
-- **Make controlled changes:** inspect targets and constraints, apply edits and readback in bounded steps or prepared recipes, and reconcile uncertain failures explicitly before further writes. See [generic execution and working memory](docs/tech/generic-execution.md).
-- **Save explicitly:** in-memory edits remain unsaved until an explicit save writes the current file or saves to a new path. Macro execution and STAR's existing automatic-save settings have their own effects; prepared mesh and solver recipes check autosave settings before execution, and export recipes refuse to overwrite existing outputs. See [session operations](docs/tech/bridge-session.md).
+| Dimension | Plain AI + STAR 2612 Native Python / Batch | With StarBridge (STAR 2612) |
+| --- | --- | --- |
+| **Live GUI collaboration** | GUI Python Console uses private `stdin`/`stdout` pipes with no external IPC; batch CLI forces closing GUI or reloading multi-GB `.sim` files | Zero-touch attach to an open GUI session; **5 s** idle auto-release or **~0.6–0.7 s** instant `release_gateway` returns full GUI control while isolating crashes from the user's window |
+| **Multi-turn iteration speed** | **6–7 s/call** ephemeral batch clients, or **11–43 s+** per `.sim` reload; naive Py4J `list(double[])` takes **3.1 s** for 100k doubles | **4.5–10 ms** hot `python_gateway` calls (**~630×** faster than batch), **40.4 ms** for 100k `double[]` via `bulk_doubles` (**~77×** faster), 5 hot E2E ops in **121 ms** |
+| **API accuracy & workflow reuse** | Guessing APIs or grepping thousands of local HTML files; repeating boilerplate every chat | Version-locked local Javadoc (with inheritance) & User Guide search (32 KiB bounded), built-in `helpers=["cfd"]` (prevents `getFunction()` silent creation), plus the `starbridge-starccm` domain skill |
+| **Write & large-case safety** | Default Py4J 0.10.9.9 risks half-frame truncation and silent write replay on EOF; timeouts leave unknown mutations | Hardened Py4J framing & no-retry writes, `request_id` idempotency, autosave & atomic `CREATE_NEW` export guards, `uncertain` write-lock + `reconcile_execution`, no default `.sim` copying |
+| **Cross-session memory** | Re-discovering unit syntax (`<1 deg>`) and solver quirks in every conversation | Project/user working memory separating reusable knowledge & Python/Java recipes from concise case evidence, with pre-write secret/credential blocking |
 
-Lifecycle and execution rely on runtime identity checks and the selected local STAR installation (using a persistent Python or precompiled Java gateway on local STAR 2612, or batch Java execution). The [generic execution and working-memory interfaces](docs/tech/generic-execution.md) provide the normal workflow, reusable Python helpers, prepared recipes, and contextual knowledge without version-locked catalog adaptation. Background creation, request replay, saving, and reloading were exercised on STAR 2602; on STAR 2612, a 909-cell laminar channel and an isolated ordinary GUI session have been exercised with default Python gateway execution, prepared recipes, built-in helpers, and explicit gateway release. This is operation-path evidence, not convergence or engineering validation; custom GUI layouts, nested-menu presentation, and exhaustive write-path validation remain outside verified coverage. See the [validation limits](docs/tech/bridge-session.md#验证边界), [requirements](<StarBridge.md>), and [current work](TODO.md).
+**Scope & limits:** Managed sessions currently require Linux. Live operation paths are verified on STAR-CCM+ 2612 (909-cell channel and isolated ordinary GUI) and 2602 (`java_batch`); operation success does not certify mesh independence or CFD convergence. See [validation boundaries](docs/tech/bridge-session.md#验证边界).
+
+## Prerequisites
+
+- **OS & Python:** Linux, Python 3.11+, and [`uv`](https://docs.astral.sh/uv/) on `PATH`.
+- **STAR-CCM+:** A licensed local installation. **STAR-CCM+ 2612** (with bundled `ccmpython3` and JDK) unlocks the default `python_gateway`, `java_gateway`, `helpers`, and Python recipes; **2602 / 2510** run through `java_batch` and offline docs/memory.
+
+## Quick Start
+
+Install as a plugin in your AI harness (shares `src/starbridge/`, `uv.lock`, and the `starbridge-starccm` skill):
+
+**Codex CLI**
+
+```bash
+codex plugin marketplace add Laxpud/my-awesome-vibekits
+codex plugin add starbridge@laxpud-vibekits
+```
+
+**Claude Code**
+
+```text
+/plugin marketplace add Laxpud/my-awesome-vibekits
+/plugin install starbridge@laxpud-vibekits
+```
+
+**DeepSeek Harness (local workspace snapshot)**
+
+```bash
+python3 scripts/dsh_local_install.py --profile <your-profile>
+```
+
+For standalone wheel, `starbridge-mcp`, or JSON CLI setup without a plugin, see [Installation & Harness Setup](docs/distribution.md).
+
+### Verify It Works
+
+1. Confirm your host sees the 3 MCP entry tools (`starbridge.expand_capabilities`, `starbridge.query`, `starbridge.execute`) and the `starbridge-starccm` skill (or run `python3 starbridge.py contract` from the repo root and expect `"status": "ok"`).
+2. Ask your AI agent to connect to an open or saved `.sim` file (`open_session`) and inspect it in one call (`execute_macro` with `helpers=["cfd"]` and `release_gateway=true` for an open GUI).
+
+## Documentation
+
+| Document | Purpose |
+| --- | --- |
+| [Installation & Harness Setup](docs/distribution.md) | Plugin install for Codex / Claude Code / DSH, standalone CLI/MCP setup, timeouts |
+| [Usage Guide](docs/usage.md) | Day-to-day workflows, engine selection, helpers, recipes, and failure recovery |
+| [STAR-CCM+ Workflow Skill](skills/starbridge-starccm/SKILL.md) | Domain instructions, common STAR-CCM+ traps, and GUI release rules |
+| [Technical Docs](docs/tech/index.md) | Architecture, 22-method MCP/CLI contract, 2612 gateway lifecycle, and packaging |
+| [Changelog](CHANGELOG.md) | User-facing changes and breaking migrations |
+| [Current Work & Roadmap](TODO.md) | Active milestone status; future backlog in [docs/roadmap.md](docs/roadmap.md) |
 
 ## Contributing
 
-Contributions can describe concrete simulation workflows, clarify requirements, or improve the documents. See the [current milestone](TODO.md) for remaining work and the [roadmap](docs/roadmap.md) for proposals whose scope is still open.
+Contributions describing concrete simulation workflows, clarifying requirements, or improving code and documentation are welcome. Check [TODO.md](TODO.md), [docs/roadmap.md](docs/roadmap.md), and [Technical Docs](docs/tech/index.md) before opening a PR.
 
 ## License
 
-[MIT](LICENSE) © 2026 Laxpud.
+Released under the [MIT License](LICENSE) © 2026 Laxpud.

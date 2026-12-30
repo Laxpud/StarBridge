@@ -1,6 +1,6 @@
-# 使用StarBridge完成算例任务
+# 使用 StarBridge 完成算例任务
 
-适用范围：当前源码接口（含宏优先指导、方法源码读取、精简返回与资源摘要）；已有STAR运行依据仍按各证据页的历史基线解释。先按[安装与接入说明](<distribution.md>)连接MCP；本页按任务说明操作，完整字段由[接口文档](<tech/mcp.md>)和按需契约提供。示例只展示格式，不表示已经在读者算例上执行。
+适用范围：当前源码接口（本机 2612 默认 `python_gateway`、内置 `cfd` 与本地 `.py` 辅助模块 `helpers`、Python 内置/记忆配方、显式 `release_gateway`、精简结果视图与资源摘要）；实机验收记录见[2612 网关验收](<evidence/gateway-2612.md>)与[历史任务依据](<evidence/generic-execution.md>)。先按[安装与接入说明](<distribution.md>)连接 MCP；完整字段见[接口文档](<tech/mcp.md>)与按需契约。示例只展示格式，不表示已经在读者算例上执行。
 
 ## 接手一个已有算例
 
@@ -32,7 +32,7 @@
 
 已有方法可先用 `list_recipes()` 取得短索引，再用 `list_recipes(recipe_id="solver.status", include_source=true)` 读取选中方法的参数、依据及原始 `source.steps/imports/declarations`。原样执行用 `execute_recipe` 保留参数校验；修改或组合源码后用 `execute_macro`，注意 helper、步骤名和 `shared` 冲突，参数契约不是本次绑定值。已有完整 Java 宏继续通过 `macro.entry_source/entry_class` 原样复用；不需要将每个业务功能封装成新的工具。
 
-**操作：**通过`starbridge.execute`调用`execute_macro`，把相关读取、条件判断、修改和回读组织为步骤。现成方法适用时可调用`execute_recipe`，但方法列表不是能力上限。完整宏可原样附带显式辅助源码/JAR；当前纯code没有顶层依赖参数，详见[完整宏用法](<tech/generic-execution.md#原样复用完整宏与辅助源码>)。
+**操作：**通过 `starbridge.execute` 调用 `execute_macro`，把相关读取、条件判断、修改和回读组织为步骤。现成方法适用时可调用 `execute_recipe`，但方法列表不是能力上限。`python_gateway` 支持通过 `helpers` 参数直接加载内置 `"cfd"` 辅助包与本地 `.py` 辅助脚本；完整 Java 宏可通过 `macro.entry_source/entry_class` 原样附带显式辅助源码/JAR（仅 Java 纯 `code` 步骤暂不提供顶层 `sources/classpath` 参数），详见[完整宏用法](<tech/generic-execution.md#原样复用完整宏与辅助源码>)。
 
 **选执行方式：**本机 STAR 2612 会话上，纯 `code` 步骤省略 `engine` 时自动走 **`python_gateway`**（高频内置配方如 `solver.status`/`solver.step`/`report.export` 同样默认 `python_gateway`；`objects.gui_locations` 自动走 `java_gateway`）；需要 JVM 内大循环或已有 Java 方法体时显式传 `java_gateway`；已有完整 Java 宏、显式辅助源码/JAR、指定工作目录或旧版本（2602/2510）走 `java_batch`。两个网关引擎可在同一会话交替使用，不要换引擎重试一次结果未知的修改。
 
@@ -100,4 +100,4 @@ JSON CLI 只传内层 `arguments` 对象。相同请求标识只返回原凭据�
 - **图导出少于已存样本：**图表显示/导出选择不必等于全部monitor数据；按任务核对来源、采样和单位，不自动重算或补点。
 - **命令和工具成功但无法判断业务结果：**补查已有凭据及必要实际数据，报告未覆盖项；编译、入口返回和物理正确是不同结论。
 
-[返回项目入口](<README.cn.md>) · [技术架构](<tech/architecture.md>) · [当前目标与任务](<../TODO.md>)
+[返回项目入口](<../README.zh-CN.md>) · [技术架构](<tech/architecture.md>) · [当前目标与任务](<../TODO.md>)

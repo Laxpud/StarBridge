@@ -40,8 +40,8 @@ class Phase2SkillAndPackagingTests(unittest.TestCase):
         yaml_text = openai_yaml.read_text(encoding='utf-8')
         self.assertIn('display_name:', yaml_text)
         self.assertIn('allow_implicit_invocation: true', yaml_text)
-        # 最小安装烟雾测试 Skill 保持不动
-        self.assertTrue((ROOT / 'skills' / 'starbridge-install-test' / 'SKILL.md').is_file())
+        # 冗余的最小安装测试 Skill 已移除，统一由领域 Skill starbridge-starccm 覆盖
+        self.assertFalse((ROOT / 'skills' / 'starbridge-install-test').exists())
 
     def test_packaging_manifests_include_helpers_and_domain_skill_without_legacy_catalogs(self):
         pyproject = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
@@ -81,7 +81,7 @@ class Phase2SkillAndPackagingTests(unittest.TestCase):
                 names = set(archive.getnames())
             self.assertIn('package/skills/starbridge-starccm/SKILL.md', names)
             self.assertIn('package/skills/starbridge-starccm/agents/openai.yaml', names)
-            self.assertIn('package/skills/starbridge-install-test/SKILL.md', names)
+            self.assertFalse(any('starbridge-install-test' in name for name in names))
             self.assertFalse(any('catalogs/' in name for name in names))
             if (ROOT / 'src' / 'starbridge' / 'helpers' / 'cfd.py').is_file():
                 self.assertIn('package/src/starbridge/helpers/cfd.py', names)

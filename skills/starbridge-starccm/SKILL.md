@@ -1,6 +1,6 @@
 ---
 name: starbridge-starccm
-description: "通过 StarBridge 操作、检查、修改、运行或导出本机 STAR-CCM+（尤其是 2612）仿真算例、查询所选安装官方 Javadoc/用户指南、管理 GUI 协同或后台会话与工作记忆时使用（Use when inspecting, modifying, meshing, solving, or exporting local STAR-CCM+ simulations via StarBridge MCP/CLI）。仅测试 Skill 安装加载（改用 starbridge-install-test）或处理与 STAR-CCM+ 无关的普通代码/文档任务时不使用（Do not use when only testing skill loading or working on non-STAR-CCM+ tasks）。"
+description: "通过 StarBridge 操作、检查、修改、运行或导出本机 STAR-CCM+（尤其是 2612）仿真算例、查询所选安装官方 Javadoc/用户指南、管理 GUI 协同或后台会话与工作记忆时使用（Use when inspecting, modifying, meshing, solving, or exporting local STAR-CCM+ simulations via StarBridge MCP/CLI）。处理与 STAR-CCM+ 无关的普通代码、文档或通用问答任务时不使用（Do not use when working on general code, documentation, or tasks unrelated to STAR-CCM+）。"
 disable-model-invocation: false
 ---
 

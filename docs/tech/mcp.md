@@ -2,13 +2,13 @@
 
 [任务用法](<../usage.md>) · [技术入口](<index.md>) · [当前架构](<architecture.md>)
 
-当前源码契约（Phase 2 完成后）提供 3 个稳定 MCP 入口、22 个业务方法（5 个能力组）和 1 个契约资源，包含 2612 默认 `python_gateway`、`helpers` 可复用 Python 辅助模块（内置 `cfd` 辅助包与本地 `.py` 文件）、Python 内置与记忆配方、显式网关释放（`release_gateway`）、方法短索引/源码读取、宏结果视图与会话资源摘要。旧结构化目录、运行时发现与独立 File Bridge 对应的 10 个方法和 `starbridge://catalog/{release}` 资源已移除。历史协议度量保留原基线，不能作为本轮 STAR 运行依据。已安装的 MCP 需更新代码并重启连接才能使用新接口。
+当前源码契约提供 3 个稳定 MCP 入口、22 个业务方法（5 个能力组）和 1 个契约资源，涵盖本机 2612 默认 `python_gateway`、`helpers` 可复用 Python 辅助模块（内置 `"cfd"` 辅助包与本地 `.py` 文件）、Python 内置与记忆配方、显式网关释放（`release_gateway`）、方法短索引/源码读取、宏结果视图与会话资源摘要。旧结构化目录、运行时发现与独立 File Bridge 对应的 10 个方法和 `starbridge://catalog/{release}` 资源已移除。已安装的 MCP 需更新代码并重启连接才能使用新接口。
 
 MCP 和 JSON CLI 共用 Core Service。正常任务以实际版本的官方 API／宏为主：按需取得资料和可靠代码，在同一已加载会话组织读取、判断、修改与回读，再检查逐步凭据和实际结果。具体契约与实际证据见[通用执行与工作记忆](<generic-execution.md>)；实现与真实 STAR 验证的区别见[验证边界](bridge-session.md#验证边界)。
 
 ## 安装与连接
 
-三端使用[插件安装入口](../distribution.md#三端插件安装)，源码与通用 stdio 接入见[独立安装说明](../distribution.md#源码与通用接入)。stdout 仅承载协议消息；算例与输出路径均指 MCP 进程所在机器的绝对路径。
+三端使用[插件安装入口](../distribution.md#三端插件安装推荐)，源码与通用 stdio 接入见[独立安装说明](../distribution.md#源码与通用接入)。stdout 仅承载协议消息；算例与输出路径均指 MCP 进程所在机器的绝对路径。
 
 MCP 进程不热重载 Python。源码或插件升级后，应先处理执行中的请求，再重启 MCP 连接以取得新入口；这不要求重新加载已有 STAR 算例。
 

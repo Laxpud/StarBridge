@@ -1,7 +1,7 @@
 {
   "name": "starbridge",
   "version": "0.1.2",
-  "description": "Operate STAR-CCM+ through local MCP with a 2612 unified gateway workflow skill and install smoke check.",
+  "description": "Operate STAR-CCM+ through local MCP with a 2612 unified gateway workflow skill.",
   "author": {
     "name": "Laxpud"
   },

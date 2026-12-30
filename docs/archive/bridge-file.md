@@ -1,8 +1,8 @@
 # 文件 Bridge 原型
 
-[返回项目入口](../README.cn.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [当前工作](../../TODO.md)
+[返回项目入口](../../README.zh-CN.md) · [技术文档](../tech/index.md) · [当前架构](../tech/architecture.md) · [当前工作](../../TODO.md)
 
-本页说明当前每次加载文件的兼容入口；历史实测版本、算例和结果见[文件验证记录](../evidence/bridge-file.md)。连续操作同一后台会话见[后台会话说明](../tech/bridge-session.md)。源码脚本保留为兼容入口；发行包另提供 `starbridge-file`、`starbridge-session` 和共享 JSON CLI，见[分发说明](../distribution.md#安装程序)。
+本页说明当前每次加载文件的兼容入口；历史实测版本、算例和结果见[文件验证记录](evidence/bridge-file.md)。连续操作同一后台会话见[后台会话说明](../tech/bridge-session.md)。源码脚本保留为兼容入口；发行包另提供 `starbridge-file`、`starbridge-session` 和共享 JSON CLI，见[分发说明](../distribution.md#安装程序)。
 
 ## 读取算例对象与参数
 
@@ -20,7 +20,7 @@ python3 bridge/runner/file_bridge.py inspect 'Base.sim~' \
 * 算例名称、当前加载文件路径及 STAR 的 `modified` 标志；此标志在本机另存后仍可能为真，不能单凭它判断保存失败。
 * 参数名称与 STAR 对象类型。
 * 标量参数的表达式 `definition`、单位 `unit`、当前单位值 `raw_value` 和 SI 值 `si_value`。
-* 向量参数的表达式、单位和当前单位向量；实际验证范围见 [Inspector 记录](../evidence/inspector.md)。
+* 向量参数的表达式、单位和当前单位向量；实际验证范围见 [Inspector 记录](evidence/inspector.md)。
 * 未覆盖类型的 `unsupported` 标记，以及参数读取失败时的 `read_error`。收到这些标记时，不应把快照视为完整读取。
 
 无量纲参数的单位名称可为空字符串。表达式和求值结果同时保留，例如引用其他参数的表达式不会仅被记录为当前数值。非有限标量值作为字符串输出，避免生成不合法 JSON。
@@ -50,7 +50,7 @@ python3 bridge/runner/file_bridge.py inspect 'Base.sim~' \
 
 Runner 同时检查 STAR 退出码及宏结果文件，避免只凭进程正常退出就判断宏执行成功。失败时检查错误消息指向的日志；输出文件可能已保存但后续核对失败，此时不会生成成功摘要。保留该文件用于排查，再次运行时应选择新的输出路径。
 
-Runner 对 STAR 子进程指定 `en_US.UTF-8`，并通过 `-nbuserdir` 把客户端缓存放在本次工作目录，不修改全局区域设置。采用该区域设置的早期运行依据见[文件验证记录](../evidence/bridge-file.md)。
+Runner 对 STAR 子进程指定 `en_US.UTF-8`，并通过 `-nbuserdir` 把客户端缓存放在本次工作目录，不修改全局区域设置。采用该区域设置的早期运行依据见[文件验证记录](evidence/bridge-file.md)。
 
 算例和 `outputs/` 已被 Git 忽略，运行产物保留在本地。文件入口当前没有操作超时与进程恢复机制，不应把它当作无人值守服务。
 
@@ -67,4 +67,4 @@ Runner 对 STAR 子进程指定 `en_US.UTF-8`，并通过 `-nbuserdir` 把客户
 
 ## 已确认的范围
 
-既有验证结果与复现材料见[验证记录](../evidence/bridge-file.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。
+既有验证结果与复现材料见[验证记录](evidence/bridge-file.md)。当前会话与执行改造的实测缺口统一见[会话验证边界](../tech/bridge-session.md#验证边界)。
