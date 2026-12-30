@@ -57,6 +57,12 @@ codex plugin add starbridge@laxpud-vibekits
 python3 scripts/dsh_local_install.py --profile <your-profile>
 ```
 
+**Antigravity (local checkout)**
+
+```bash
+agy plugin install /absolute/path/to/StarBridge
+```
+
 For standalone wheel, `starbridge-mcp`, or JSON CLI setup without a plugin, see [Installation & Harness Setup](docs/distribution.md).
 
 ### Verify It Works
@@ -68,7 +74,7 @@ For standalone wheel, `starbridge-mcp`, or JSON CLI setup without a plugin, see 
 
 | Document | Purpose |
 | --- | --- |
-| [Installation & Harness Setup](docs/distribution.md) | Plugin install for Codex / Claude Code / DSH, standalone CLI/MCP setup, timeouts |
+| [Installation & Harness Setup](docs/distribution.md) | Plugin install for Codex / Claude Code / DSH / Antigravity, standalone CLI/MCP setup, timeouts |
 | [Usage Guide](docs/usage.md) | Day-to-day workflows, engine selection, helpers, recipes, and failure recovery |
 | [STAR-CCM+ Workflow Skill](skills/starbridge-starccm/SKILL.md) | Domain instructions, common STAR-CCM+ traps, and GUI release rules |
 | [Technical Docs](docs/tech/index.md) | Architecture, 22-method MCP/CLI contract, 2612 gateway lifecycle, and packaging |

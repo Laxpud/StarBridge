@@ -33,7 +33,7 @@ StarBridge 提供本机 MCP 服务（3 个按需展开入口 `expand_capabilitie
 
 ## 快速开始
 
-推荐通过三端插件安装（共用 `src/starbridge/`、`uv.lock` 与 `starbridge-starccm` 领域 Skill）：
+推荐通过插件安装（共用 `src/starbridge/`、`uv.lock` 与 `starbridge-starccm` 领域 Skill）：
 
 **Codex CLI**
 
@@ -55,6 +55,12 @@ codex plugin add starbridge@laxpud-vibekits
 python3 scripts/dsh_local_install.py --profile <your-profile>
 ```
 
+**Antigravity（本地检出目录原生安装）**
+
+```bash
+agy plugin install /absolute/path/to/StarBridge
+```
+
 需要独立构建 wheel、手动接入 `starbridge-mcp` 或直接使用 JSON CLI 时，见[分发与 Harness 接入](docs/distribution.md)。
 
 ### 确认已跑通
@@ -66,7 +72,7 @@ python3 scripts/dsh_local_install.py --profile <your-profile>
 
 | 文档 | 用途 |
 | --- | --- |
-| [分发与 Harness 接入](docs/distribution.md) | Codex / Claude Code / DSH 插件安装、独立 CLI/MCP 接入与超时配置 |
+| [分发与 Harness 接入](docs/distribution.md) | Codex / Claude Code / DSH / Antigravity 插件安装、独立 CLI/MCP 接入与超时配置 |
 | [使用说明](docs/usage.md) | 日常操作流程、执行引擎选型、`helpers`、配方与故障恢复 |
 | [STAR-CCM+ 领域工作流 Skill](skills/starbridge-starccm/SKILL.md) | 2612 统一网关规则、高频坑位与 GUI 释放约定 |
 | [技术文档](docs/tech/index.md) | 系统架构、22 个 MCP/CLI 方法契约、2612 网关生命周期与打包维护 |
