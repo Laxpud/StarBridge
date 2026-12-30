@@ -64,7 +64,7 @@ MCP 进程不热重载 Python。源码或插件升级后，应先处理执行中
 | `search_memory` | `memory` / `query` | `query`，可选 `context/limit/offset/project_dir` | 默认五条知识摘要；空白关键词全部匹配知识，`context` 只排序，不搜索或返回案例证据 |
 | `get_memory` | `memory` / `query` | `memory_id`，可选 `project_dir` | 方法、代码、参数与限制，不打开或返回案例证据 |
 | `get_memory_evidence` | `memory` / `query` | `memory_id`，可选 `project_dir/evidence_id/offset/limit` | 仅明确追溯时分页读取关联的精简证据，不是复用前置，不打开引用材料 |
-| `record_memory` | `memory` / `execute` | `entry`，可选 `project_dir` | 写前拒绝常见认证值（含 Python 配方代码），新建知识及可选精简证据；只返回确认，错误不回显原内容 |
+| `record_memory` | `memory` / `execute` | `entry`，可选 `project_dir` | 写前拒绝常见认证值（含 Python 配方代码），新建知识及可选精简证据（`evidence.references` 应填写官方 API／指南主题、公开 URL 或 `request_id`／`evidence` 等运行期可解析的稳定引用，避免易失效的仓库内部相对文档路径）；只返回确认，错误不回显原内容 |
 | `update_memory` | `memory` / `execute` | `memory_id/expected_revision/changes`，可选 `project_dir` | 按修订更新；新输入、沿用知识及迁移备份均检查，见[敏感信息边界](<tech/generic-execution.md#写前敏感信息约束>) |
 
 资源仅保留 `starbridge://contract`，与 `get_contract.result` 同源。

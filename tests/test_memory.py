@@ -77,6 +77,9 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse(self.runtime.exists())
         proof = memory.get_memory_evidence(item['memory_id'])
         self.assertEqual(proof['records'][0]['kind'], 'user_rule')
+        self.assertEqual(proof['records'][0]['references'], [])
+        self.assertNotIn('.md', json.dumps(item, ensure_ascii=False))
+        self.assertNotIn('.md', json.dumps(proof['records'][0], ensure_ascii=False))
         self.assertFalse(self.runtime.exists())
 
     def test_write_get_and_search_do_not_return_case_content(self):

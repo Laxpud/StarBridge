@@ -237,7 +237,7 @@ reconcile_execution(session_id, request_id, expected_review_token, assessment)
 
 `certainty` 取 `user_rule/single_observation/validated/uncertain`，它不是系统认证。单次观察可以形成带条件的可复用方法，不能宣称已经普遍验证。`recipe` 保存参数契约与可执行步骤：既支持 Python（`engine="python_gateway"` 或 `language="python"`，带 `code` 或 `steps`），也支持 Java（`code`/`imports`/`declarations`），每个参数至少含 `type/description/required`；写前安全扫描同样检查 Python 配方 `code`、`steps[].code` 及默认值中的敏感凭据。存储、检索和普通读取均不执行方法；`execute_recipe` 才显式绑定并执行，返回的记忆方法元数据也不附案例。
 
-`entry.evidence` 或 `changes.evidence` 可选，只需一段 `summary`，按需附 `kind/references/limitations`。`kind` 区分用户规则、资料、编译、运行及未知依据；引用最多八处既有材料。整条格式化证据最多4 KiB，这是上限而非应填长度，通常几句话和一两个引用即可。不复制原始数据、完整日志或项目交接，不为填证据额外运行、验证或生成报告；重复成功没有新信息时不追加案例。
+`entry.evidence` 或 `changes.evidence` 可选，只需一段 `summary`，按需附 `kind/references/limitations`。`kind` 区分用户规则、资料、编译、运行及未知依据；`references` 最多八处既有材料，应优先填写运行期可解析的稳定引用（如官方 STAR-CCM+ API 类／方法名、用户指南主题、公开 URL 或执行 `request_id`／`evidence` 标识），避免依赖易失效的仓库内部相对文档路径。整条格式化证据最多4 KiB，这是上限而非应填长度，通常几句话和一两个引用即可。不复制原始数据、完整日志或项目交接，不为填证据额外运行、验证或生成报告；重复成功没有新信息时不追加案例。
 
 写入回执仅返回 `memory_id/revision/schema_version/storage_scope/evidence_added`。证据读取默认20条，单次 result 最多32 KiB；省略 `evidence_id` 时分页读取关联证据，指定时只读该知识已引用的 ID。它不打开外部引用材料，也不补做验证。
 

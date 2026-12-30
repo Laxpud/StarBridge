@@ -112,7 +112,7 @@ def _seed_evidence():
         'schema_version': 1, 'memory_id': 'starccm-unit-expression',
         'evidence_id': 'builtin-unit-expression', 'created_at': '2026-11-05T00:00:00+08:00',
         'summary': '用户在需求讨论中明确纠正了带单位数值的表达式写法。',
-        'kind': 'user_rule', 'references': ['StarBridge.md#已讨论的经验示例'],
+        'kind': 'user_rule', 'references': [],
         'limitations': '未另行运行软件验证。',
     }
 

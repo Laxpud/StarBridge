@@ -143,7 +143,10 @@ def memory_entry_schema(update=False):
     evidence = object_schema({
         'summary': TEXT,
         'kind': {'enum': ['user_rule', 'documentation', 'compilation', 'execution', 'uncertain']},
-        'references': {'type': 'array', 'maxItems': 8, 'items': TEXT},
+        'references': {
+            'type': 'array', 'maxItems': 8, 'items': TEXT,
+            'description': '可选稳定引用（官方 STAR-CCM+ API 类/方法名、用户指南主题、公开 URL 或执行 request_id/evidence 标识），避免易失效的仓库内部相对文档路径。',
+        },
         'limitations': TEXT,
     }, ['summary'])
     parameter = {'type': 'object', 'properties': {
@@ -428,7 +431,7 @@ def usage_contract():
             'activation': '有助于减少探索才搜索，已有上下文不重查；按需get_memory取得知识和代码，不要求先读案例。',
             'search': '默认五条摘要；空白关键词全部匹配知识，context只排序。证据、引用、备份和证据ID不参与匹配。',
             'search_budget': '成功result最多32 KiB UTF-8 JSON，不含协议封套；按next_offset续页。全层知识扫描仍未全局有界，分页非快照，损坏不静默跳过。',
-            'evidence': '独立存储几句summary及可选kind/references/limitations；每条最多4 KiB。仅明确追溯时get_memory_evidence，普通搜索、读取和写入回执不返回案例。不为记录额外验证或复制数据。',
+            'evidence': '独立存储几句summary及可选kind/references/limitations；每条最多4 KiB。references应填写运行期可解析的稳定引用（官方 STAR-CCM+ API 类/方法名、用户指南主题、公开 URL 或执行 request_id/evidence 标识），避免易失效的仓库内部相对文档路径。仅明确追溯时get_memory_evidence，普通搜索、读取和写入回执不返回案例。不为记录额外验证或复制数据。',
             'safety': {'policy': MEMORY_WRITE_POLICY,
                        'enforcement': '写入前检查新输入、合并知识、新证据和拟复制的迁移备份；明显认证值拒绝，不能用标志绕过。',
                        'diagnostics': 'MemorySensitiveDataError只含category和安全field_path，不带匹配值、散列、原请求或自定义键名。格式错误也省略原内容。',

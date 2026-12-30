@@ -9,6 +9,7 @@
 ### 调整
 
 - 按统一文档规范整理仓库文档布局：新增统一入口 `docs/index.md` 与独立发版指南 `docs/releasing.md`，将 `docs/tech/mcp.md` 提升为 `docs/reference.md`，将 `StarBridge.md` 迁入 `docs/specs/spec-2026-11-12-starbridge-requirements.md`，将 `CLAUDE.md` 软链接替换为含 `@AGENTS.md` 的普通文件，将渠道与发布状态收敛为单点真相，并清理活动文档相对 `v0.2.0`（`dev @ 3bdca02`）的事实漂移。
+- 清空内置工作记忆种子证据中易失效的仓库内部文档路径（`references: []`），并在记忆接口契约与文档中明确 `evidence.references` 应填写运行期可解析的稳定引用（官方 STAR-CCM+ API 类/方法名、用户指南主题、公开 URL 或执行 `request_id`/`evidence` 标识）。
 
 ### 移除
 

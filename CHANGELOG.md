@@ -9,6 +9,7 @@ Public user-facing release notes in reverse chronological order.
 ### Changed
 
 - Reorganize documentation layout to match repository conventions: add unified `docs/index.md` hub and dedicated `docs/releasing.md` release/channel guide, promote `docs/tech/mcp.md` to `docs/reference.md`, move `StarBridge.md` to `docs/specs/spec-2026-11-12-starbridge-requirements.md`, replace the `CLAUDE.md` symlink with a regular `@AGENTS.md` file, single-source release/channel status, and align active docs with `v0.2.0` (`dev @ 3bdca02`).
+- Clear the volatile repo-internal doc path from the built-in working-memory seed evidence (`references: []`) and clarify in the memory contract/docs that `evidence.references` should hold durable runtime-resolvable references (official STAR-CCM+ API symbols, user guide topics, public URLs, or execution `request_id`/`evidence` identifiers).
 
 ### Removed
 
